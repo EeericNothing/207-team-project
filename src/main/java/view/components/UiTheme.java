@@ -17,6 +17,19 @@ import java.awt.Font;
  */
 public final class UiTheme {
 
+    /**
+     * The families to draw with, best first.
+     *
+     * <p>Inter is what the design was drawn in, Segoe UI is what Windows has, and the
+     * rest cover the machines the team works on. Java walks past the ones that are
+     * missing.</p>
+     *
+     * <p>This is declared before the fonts on purpose. Fields are initialised in the
+     * order they are written, so a list declared after them would still be null when
+     * the first font asked for it.</p>
+     */
+    private static final String[] FAMILIES = {"Inter", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Arial"};
+
     /** The page behind the card. */
     public static final Color BACKGROUND = new Color(0xF2F3F5);
 
@@ -100,15 +113,6 @@ public final class UiTheme {
 
     /** The gap before and after the part of the screen that stands alone. */
     public static final int GAP_WIDE = 28;
-
-    /**
-     * The families to draw with, best first.
-     *
-     * <p>Inter is what the design was drawn in, Segoe UI is what Windows has, and the
-     * rest cover the machines the team works on. Java walks past the ones that are
-     * missing.</p>
-     */
-    private static final String[] FAMILIES = {"Inter", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Arial"};
 
     private UiTheme() {
     }
