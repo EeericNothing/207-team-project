@@ -1,5 +1,6 @@
 package interface_adapter.signup;
 
+import interface_adapter.ApplicationName;
 import interface_adapter.ViewModel;
 
 /**
@@ -12,7 +13,7 @@ import interface_adapter.ViewModel;
 public class SignupViewModel extends ViewModel<SignupState> {
 
     public static final String TITLE_LABEL = "Create Account";
-    public static final String SUBTITLE_LABEL = "Create your account to start scheduling";
+    public static final String SUBTITLE_LABEL = "Join " + ApplicationName.NAME + " to start scheduling";
 
     public static final String USERNAME_LABEL = "Username";
     public static final String USERNAME_HINT = "Choose a username";

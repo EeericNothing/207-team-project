@@ -13,6 +13,7 @@ import data_access.SupabaseClient;
 import data_access.SupabaseUserDataAccessObject;
 import entity.CommonUserFactory;
 import entity.UserFactory;
+import interface_adapter.ApplicationName;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
@@ -54,7 +55,7 @@ import view.ViewManager;
  */
 public class AppBuilder {
 
-    private static final String TITLE = "Group Calendar";
+    private static final String TITLE = ApplicationName.NAME;
     private static final int WIDTH = 900;
     private static final int HEIGHT = 600;
 

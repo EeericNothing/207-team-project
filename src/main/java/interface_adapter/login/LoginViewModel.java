@@ -1,5 +1,6 @@
 package interface_adapter.login;
 
+import interface_adapter.ApplicationName;
 import interface_adapter.ViewModel;
 
 /**
@@ -8,7 +9,7 @@ import interface_adapter.ViewModel;
 public class LoginViewModel extends ViewModel<LoginState> {
 
     public static final String TITLE_LABEL = "Welcome Back";
-    public static final String SUBTITLE_LABEL = "Sign in to continue to Group Calendar";
+    public static final String SUBTITLE_LABEL = "Sign in to continue to " + ApplicationName.NAME;
 
     public static final String USERNAME_LABEL = "Username";
     public static final String USERNAME_HINT = "Enter your username";
