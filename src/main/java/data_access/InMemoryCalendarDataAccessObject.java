@@ -2,47 +2,81 @@ package data_access;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
+import entity.Event;
 import entity.SharedCalendar;
-import use_case.create_calendar.CreateCalendarDataAccessInterface;
+import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
 /**
- * Stores shared calendars in memory for single-threaded use.
+ * Keeps calendars, events and usernames in memory for the lifetime of the program.
+ *
+ * <p>The Calendar View tests run against this, and the app can use it with seed data
+ * to demo the calendar screen before the Supabase version exists. The two are meant to
+ * be interchangeable: an interactor cannot tell which one it was given.</p>
  */
-public final class InMemoryCalendarDataAccessObject implements CreateCalendarDataAccessInterface {
+public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
-    private int nextId = 1;
+    private final Map<Integer, Event> events = new HashMap<>();
+    private final Map<Integer, String> usernames = new HashMap<>();
 
-    /** {@inheritDoc} */
-    @Override
-    public int createWithFirstMember(String name, String passwordHash, int creatorId) {
-        final int calendarId = nextId;
-        final Set<Integer> members = new HashSet<>();
-        members.add(creatorId);
-        final SharedCalendar calendar = new SharedCalendar(calendarId, name, passwordHash, members, new ArrayList<>());
-        calendars.put(calendarId, calendar);
-        nextId++;
-        return calendarId;
+    /**
+     * Stores a calendar, replacing any with the same id.
+     *
+     * @param calendar the calendar to store
+     */
+    public void saveCalendar(SharedCalendar calendar) {
+        calendars.put(calendar.getCalendarId(), calendar);
     }
 
     /**
-     * Looks up a calendar and returns an independent copy of its state.
+     * Stores an event, replacing any with the same id.
      *
-     * @param calendarId the ID assigned when the calendar was saved
-     * @return the copied calendar, or an empty result if the ID is unknown
+     * @param event the event to store
      */
-    public Optional<SharedCalendar> findById(int calendarId) {
-        return Optional.ofNullable(calendars.get(calendarId))
-                .map(calendar -> new SharedCalendar(
-                        calendar.getCalendarId(),
-                        calendar.getCalendarName(),
-                        calendar.getCalendarPassword(),
-                        new HashSet<>(calendar.getMemberIds()),
-                        new ArrayList<>(calendar.getEventIDs())));
+    public void saveEvent(Event event) {
+        events.put(event.getId(), event);
+    }
+
+    /**
+     * Records a user's username, so that member lists can show names.
+     *
+     * @param userId   the user's id
+     * @param username the user's username
+     */
+    public void saveUsername(int userId, String username) {
+        usernames.put(userId, username);
+    }
+
+    @Override
+    public SharedCalendar getCalendar(int calendarId) {
+        return calendars.get(calendarId);
+    }
+
+    @Override
+    public List<Event> getEvents(List<Integer> eventIds) {
+        final List<Event> found = new ArrayList<>();
+        for (Integer eventId : eventIds) {
+            final Event event = events.get(eventId);
+            if (event != null) {
+                found.add(event);
+            }
+        }
+        return found;
+    }
+
+    @Override
+    public Map<Integer, String> getUsernames(Set<Integer> userIds) {
+        final Map<Integer, String> found = new HashMap<>();
+        for (Integer userId : userIds) {
+            final String username = usernames.get(userId);
+            if (username != null) {
+                found.put(userId, username);
+            }
+        }
+        return found;
     }
 }
