@@ -55,6 +55,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final JLabel calendarIdLabel = new JLabel(" ", SwingConstants.RIGHT);
     private final JLabel weekLabel = new JLabel(" ", SwingConstants.CENTER);
     private final DefaultListModel<String> memberListModel = new DefaultListModel<>();
+    private final JButton logOutButton = new JButton(CalendarViewModel.LOGOUT_LABEL);
     private final JLabel statusLabel = new JLabel(" ");
     private final WeekGridPanel weekGrid;
     private final JScrollPane gridScrollPane;
@@ -101,7 +102,10 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private JPanel buildTop() {
         final JPanel header = new JPanel(new BorderLayout(GAP, GAP));
         header.add(calendarNameLabel, BorderLayout.CENTER);
-        header.add(calendarIdLabel, BorderLayout.EAST);
+        final JPanel idAndLogOut = new JPanel(new BorderLayout(GAP, GAP));
+        idAndLogOut.add(calendarIdLabel, BorderLayout.CENTER);
+        idAndLogOut.add(logOutButton, BorderLayout.EAST);
+        header.add(idAndLogOut, BorderLayout.EAST);
 
         final JButton previous = new JButton(CalendarViewModel.PREVIOUS_WEEK_LABEL);
         previous.addActionListener(event -> showPreviousWeek());
@@ -154,6 +158,18 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     }
 
     /**
+     * Sets what happens when the user presses Log out.
+     *
+     * @param action what to do; the screen does not know how logging out works
+     */
+    public void setLogoutAction(Runnable action) {
+        for (java.awt.event.ActionListener old : logOutButton.getActionListeners()) {
+            logOutButton.removeActionListener(old);
+        }
+        logOutButton.addActionListener(event -> action.run());
+    }
+
+    /**
      * Adds someone to tell when an event on the grid is clicked.
      *
      * @param listener who to tell
@@ -185,6 +201,10 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         }
 
         statusLabel.setText(state.getErrorMessage() == null ? " " : state.getErrorMessage());
+    }
+
+    void pressLogOut() {
+        logOutButton.doClick();
     }
 
     void showPreviousWeek() {

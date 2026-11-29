@@ -5,7 +5,6 @@ import java.awt.CardLayout;
 import java.time.LocalDate;
 
 import javax.swing.JFrame;
-import javax.swing.JMenuBar;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
@@ -105,7 +104,6 @@ public class AppBuilder {
     private CalendarView calendarView;
     private CalendarViewModel calendarViewModel;
     private ViewCalendarController viewCalendarController;
-    private JMenuBar demoCalendarMenuBar;
 
     /**
      * Chooses where accounts are stored and prepares the window.
@@ -186,13 +184,15 @@ public class AppBuilder {
     }
 
     /**
-     * Wires the log-in use case to its screen.
+     * Wires the log-in use case to its screen. A user who logs in lands on the calendar, so the
+     * Calendar View use case has to have been wired first.
      *
      * @return this builder
      */
     public AppBuilder addLoginUseCase() {
-        final LoginOutputBoundary loginPresenter =
-                new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel, signupViewModel.getViewName());
+        final LoginOutputBoundary loginPresenter = new OpenCalendarAfterLogin(
+                new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel, signupViewModel.getViewName()),
+                viewCalendarController, DemoCalendarData.CALENDAR_ID);
         final LoginInputBoundary loginInteractor =
                 new LoginInteractor(loginDataAccess, loginPresenter, passwordHasher);
         loginView.setLoginController(new LoginController(loginInteractor));
@@ -200,7 +200,8 @@ public class AppBuilder {
     }
 
     /**
-     * Wires the log-out use case to its screen.
+     * Wires the log-out use case to the screens that offer it: the logged-in screen and the
+     * calendar screen, which has to have been added first.
      *
      * @return this builder
      */
@@ -209,7 +210,9 @@ public class AppBuilder {
                 new LogoutPresenter(loggedInViewModel, loginViewModel, viewManagerModel);
         final LogoutInputBoundary logoutInteractor =
                 new LogoutInteractor(logoutDataAccess, logoutPresenter);
-        loggedInView.setLogoutController(new LogoutController(logoutInteractor));
+        final LogoutController logoutController = new LogoutController(logoutInteractor);
+        loggedInView.setLogoutController(logoutController);
+        calendarView.setLogoutAction(() -> logoutController.execute(loggedInViewModel.getState().getUsername()));
         return this;
     }
 
@@ -240,19 +243,6 @@ public class AppBuilder {
     }
 
     /**
-     * Adds a temporary menu for reaching the calendar screen, until the screen that lists a
-     * user's calendars exists. Needs the logged-in screen, the calendar screen and the
-     * Calendar View use case to have been added first.
-     *
-     * @return this builder
-     */
-    public AppBuilder addDemoCalendarMenu() {
-        demoCalendarMenuBar = new DemoCalendarMenu(viewCalendarController, calendarViewModel, viewManagerModel,
-                loggedInViewModel.getViewName(), currentUserDataAccess, cardPanel).build();
-        return this;
-    }
-
-    /**
      * Creates the window that hosts every view.
      *
      * @return the application window, not yet visible
@@ -264,9 +254,6 @@ public class AppBuilder {
         application.setLocationRelativeTo(null);
         application.setLayout(new BorderLayout());
         application.add(cardPanel, BorderLayout.CENTER);
-        if (demoCalendarMenuBar != null) {
-            application.setJMenuBar(demoCalendarMenuBar);
-        }
 
         viewManagerModel.setState(signupView.getViewName());
         viewManagerModel.firePropertyChanged();

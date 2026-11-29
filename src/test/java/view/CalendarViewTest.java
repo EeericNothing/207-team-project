@@ -150,6 +150,16 @@ class CalendarViewTest {
         assertEquals(" ", view.getStatusText());
     }
 
+    @Test
+    void pressingLogOutRunsTheLogoutAction() {
+        final int[] presses = {0};
+        view.setLogoutAction(() -> presses[0]++);
+
+        view.pressLogOut();
+
+        assertEquals(1, presses[0]);
+    }
+
     private void showEvents(int calendarId, CalendarEventItem... items) {
         final CalendarState state = viewModel.getState();
         state.setCalendarId(calendarId);
