@@ -9,9 +9,11 @@ public class CalendarViewModel extends ViewModel<CalendarState> {
 
     public static final String VIEW_NAME = "calendar";
     public static final String CALENDAR_ID_LABEL = "Calendar ID: ";
-    public static final String EVENTS_LABEL = "Events";
     public static final String MEMBERS_LABEL = "Members";
-    public static final String NO_EVENTS_LABEL = "No events yet";
+    public static final String NO_EVENTS_THIS_WEEK_LABEL = "No events this week";
+    public static final String PREVIOUS_WEEK_LABEL = "<";
+    public static final String THIS_WEEK_LABEL = "Today";
+    public static final String NEXT_WEEK_LABEL = ">";
 
     public CalendarViewModel() {
         super(VIEW_NAME);
