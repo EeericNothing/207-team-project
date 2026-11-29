@@ -27,9 +27,12 @@ public final class Main {
                     .addSignupView()
                     .addLoginView()
                     .addLoggedInView()
+                    .addCalendarView()
                     .addSignupUseCase()
                     .addLoginUseCase()
                     .addLogoutUseCase()
+                    .addViewCalendarUseCase()
+                    .addDemoCalendarMenu()
                     .build();
             application.setVisible(true);
         });
