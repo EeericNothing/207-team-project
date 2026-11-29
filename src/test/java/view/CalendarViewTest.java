@@ -1,8 +1,13 @@
 package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -11,22 +16,29 @@ import org.junit.jupiter.api.Test;
 import interface_adapter.view_calendar.CalendarEventItem;
 import interface_adapter.view_calendar.CalendarState;
 import interface_adapter.view_calendar.CalendarViewModel;
+import view.week_grid.LaidOutBlock;
 
 /**
  * Tests that the calendar screen shows what its view model's state says. The panel is
- * built but never put in a window, so these run without a display.
+ * built but never put in a window, so these run without a display. The clock is fixed
+ * on Wednesday 25 November 2026, so "this week" is 23 to 29 November.
  */
 class CalendarViewTest {
 
     private static final LocalDateTime MONDAY_9AM = LocalDateTime.of(2026, 11, 23, 9, 0);
+    private static final String THIS_WEEK = "Nov 23 - Nov 29, 2026";
+    private static final String NEXT_WEEK = "Nov 30 - Dec 6, 2026";
+    private static final String LAST_WEEK = "Nov 16 - Nov 22, 2026";
 
     private CalendarViewModel viewModel;
     private CalendarView view;
 
     @BeforeEach
     void setUp() {
+        final Clock clock = Clock.fixed(LocalDateTime.of(2026, 11, 25, 12, 0).toInstant(ZoneOffset.UTC),
+                ZoneId.of("UTC"));
         viewModel = new CalendarViewModel();
-        view = new CalendarView(viewModel);
+        view = new CalendarView(viewModel, clock);
     }
 
     @Test
@@ -47,19 +59,56 @@ class CalendarViewTest {
     }
 
     @Test
-    void listsEachEventWithItsTimeInOrder() {
-        final CalendarState state = viewModel.getState();
-        state.setCalendarName("CSC207 team");
-        state.setEvents(List.of(
-                new CalendarEventItem(1, "Standup", MONDAY_9AM, MONDAY_9AM.plusMinutes(30),
-                        "Mon Nov 23, 09:00 - 09:30"),
-                new CalendarEventItem(2, "Review", MONDAY_9AM.plusDays(1), MONDAY_9AM.plusDays(1).plusHours(1),
-                        "Tue Nov 24, 09:00 - 10:00")));
+    void showsTheEventsOfThisWeekAsBlocks() {
+        showEvents(10, item(1, "Standup", MONDAY_9AM, MONDAY_9AM.plusMinutes(30)),
+                item(2, "Review", MONDAY_9AM.plusDays(1), MONDAY_9AM.plusDays(1).plusHours(1)));
 
-        viewModel.firePropertyChanged();
+        assertEquals(THIS_WEEK, view.getWeekLabelText());
+        assertEquals(List.of(1, 2), eventIds());
+        assertEquals(List.of(0, 1), dayIndexes());
+    }
 
-        assertEquals(List.of("Standup (Mon Nov 23, 09:00 - 09:30)", "Review (Tue Nov 24, 09:00 - 10:00)"),
-                view.getEventLines());
+    @Test
+    void anEventOutsideTheShownWeekIsNotShown() {
+        showEvents(10, item(1, "Later", MONDAY_9AM.plusDays(10), MONDAY_9AM.plusDays(10).plusHours(1)));
+
+        assertTrue(view.getDisplayedBlocks().isEmpty());
+    }
+
+    @Test
+    void navigatingMovesBetweenWeeksAndBackToToday() {
+        showEvents(10, item(1, "Later", MONDAY_9AM.plusDays(7), MONDAY_9AM.plusDays(7).plusHours(1)));
+
+        view.showNextWeek();
+        assertEquals(NEXT_WEEK, view.getWeekLabelText());
+        assertEquals(List.of(1), eventIds());
+
+        view.showThisWeek();
+        assertEquals(THIS_WEEK, view.getWeekLabelText());
+        assertTrue(view.getDisplayedBlocks().isEmpty());
+
+        view.showPreviousWeek();
+        assertEquals(LAST_WEEK, view.getWeekLabelText());
+    }
+
+    @Test
+    void refreshingTheSameCalendarKeepsTheChosenWeek() {
+        showEvents(10);
+        view.showNextWeek();
+
+        showEvents(10);
+
+        assertEquals(NEXT_WEEK, view.getWeekLabelText());
+    }
+
+    @Test
+    void openingAnotherCalendarJumpsBackToThisWeek() {
+        showEvents(10);
+        view.showNextWeek();
+
+        showEvents(11);
+
+        assertEquals(THIS_WEEK, view.getWeekLabelText());
     }
 
     @Test
@@ -72,20 +121,12 @@ class CalendarViewTest {
     }
 
     @Test
-    void aCalendarWithNoEventsSaysSo() {
-        viewModel.getState().setCalendarName("Empty");
-
-        viewModel.firePropertyChanged();
-
-        assertEquals(List.of(CalendarViewModel.NO_EVENTS_LABEL), view.getEventLines());
-    }
-
-    @Test
     void anotherStateReplacesWhatWasShown() {
         final CalendarState state = viewModel.getState();
+        state.setCalendarId(10);
         state.setCalendarName("First");
         state.setMemberNames(List.of("alice"));
-        state.setEvents(List.of(new CalendarEventItem(1, "Standup", MONDAY_9AM, MONDAY_9AM.plusHours(1), "label")));
+        state.setEvents(List.of(item(1, "Standup", MONDAY_9AM, MONDAY_9AM.plusHours(1))));
         viewModel.firePropertyChanged();
 
         state.setCalendarName("Second");
@@ -95,7 +136,7 @@ class CalendarViewTest {
 
         assertEquals("Second", view.getCalendarNameText());
         assertEquals(List.of("Bob"), view.getMemberLines());
-        assertEquals(List.of(CalendarViewModel.NO_EVENTS_LABEL), view.getEventLines());
+        assertTrue(view.getDisplayedBlocks().isEmpty());
     }
 
     @Test
@@ -107,5 +148,33 @@ class CalendarViewTest {
         viewModel.getState().setErrorMessage(null);
         viewModel.firePropertyChanged();
         assertEquals(" ", view.getStatusText());
+    }
+
+    private void showEvents(int calendarId, CalendarEventItem... items) {
+        final CalendarState state = viewModel.getState();
+        state.setCalendarId(calendarId);
+        state.setCalendarName("CSC207 team");
+        state.setEvents(List.of(items));
+        viewModel.firePropertyChanged();
+    }
+
+    private List<Integer> eventIds() {
+        final List<Integer> ids = new ArrayList<>();
+        for (LaidOutBlock block : view.getDisplayedBlocks()) {
+            ids.add(block.getBlock().getEventId());
+        }
+        return ids;
+    }
+
+    private List<Integer> dayIndexes() {
+        final List<Integer> days = new ArrayList<>();
+        for (LaidOutBlock block : view.getDisplayedBlocks()) {
+            days.add(block.getBlock().getDayIndex());
+        }
+        return days;
+    }
+
+    private static CalendarEventItem item(int id, String name, LocalDateTime start, LocalDateTime end) {
+        return new CalendarEventItem(id, name, start, end, "label");
     }
 }
