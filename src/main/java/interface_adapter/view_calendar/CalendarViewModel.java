@@ -14,6 +14,7 @@ public class CalendarViewModel extends ViewModel<CalendarState> {
     public static final String PREVIOUS_WEEK_LABEL = "<";
     public static final String THIS_WEEK_LABEL = "Today";
     public static final String NEXT_WEEK_LABEL = ">";
+    public static final String LOGOUT_LABEL = "Log out";
 
     public CalendarViewModel() {
         super(VIEW_NAME);
