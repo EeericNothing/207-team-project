@@ -2,11 +2,14 @@ package app;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.time.LocalDate;
 
 import javax.swing.JFrame;
+import javax.swing.JMenuBar;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
+import data_access.InMemoryCalendarDataAccessObject;
 import data_access.InMemoryUserDataAccessObject;
 import data_access.PlainTextPasswordHasher;
 import data_access.SupabaseClient;
@@ -23,6 +26,9 @@ import interface_adapter.logout.LogoutPresenter;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
+import interface_adapter.view_calendar.CalendarViewModel;
+import interface_adapter.view_calendar.ViewCalendarController;
+import interface_adapter.view_calendar.ViewCalendarPresenter;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.PasswordHasher;
 import use_case.login.LoginUserDataAccessInterface;
@@ -37,6 +43,10 @@ import use_case.signup.SignupInputBoundary;
 import use_case.signup.SignupInteractor;
 import use_case.signup.SignupOutputBoundary;
 import use_case.signup.SignupUserDataAccessInterface;
+import use_case.view_calendar.ViewCalendarInputBoundary;
+import use_case.view_calendar.ViewCalendarInteractor;
+import use_case.view_calendar.ViewCalendarOutputBoundary;
+import view.CalendarView;
 import view.LoggedInView;
 import view.LoginView;
 import view.SignupView;
@@ -86,6 +96,16 @@ public class AppBuilder {
     private LoginViewModel loginViewModel;
     private LoggedInView loggedInView;
     private LoggedInViewModel loggedInViewModel;
+
+    /**
+     * Where calendars live. For now this is sample data held in memory; the Supabase
+     * version replaces this one line.
+     */
+    private final InMemoryCalendarDataAccessObject calendarDataAccess = DemoCalendarData.seed(LocalDate.now());
+    private CalendarView calendarView;
+    private CalendarViewModel calendarViewModel;
+    private ViewCalendarController viewCalendarController;
+    private JMenuBar demoCalendarMenuBar;
 
     /**
      * Chooses where accounts are stored and prepares the window.
@@ -194,6 +214,45 @@ public class AppBuilder {
     }
 
     /**
+     * Adds the screen that shows one shared calendar.
+     *
+     * @return this builder
+     */
+    public AppBuilder addCalendarView() {
+        calendarViewModel = new CalendarViewModel();
+        calendarView = new CalendarView(calendarViewModel);
+        cardPanel.add(calendarView, calendarView.getViewName());
+        return this;
+    }
+
+    /**
+     * Wires the Calendar View use case to its screen.
+     *
+     * @return this builder
+     */
+    public AppBuilder addViewCalendarUseCase() {
+        final ViewCalendarOutputBoundary viewCalendarPresenter =
+                new ViewCalendarPresenter(calendarViewModel, viewManagerModel);
+        final ViewCalendarInputBoundary viewCalendarInteractor =
+                new ViewCalendarInteractor(calendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
+        viewCalendarController = new ViewCalendarController(viewCalendarInteractor);
+        return this;
+    }
+
+    /**
+     * Adds a temporary menu for reaching the calendar screen, until the screen that lists a
+     * user's calendars exists. Needs the logged-in screen, the calendar screen and the
+     * Calendar View use case to have been added first.
+     *
+     * @return this builder
+     */
+    public AppBuilder addDemoCalendarMenu() {
+        demoCalendarMenuBar = new DemoCalendarMenu(viewCalendarController, calendarViewModel, viewManagerModel,
+                loggedInViewModel.getViewName(), currentUserDataAccess, cardPanel).build();
+        return this;
+    }
+
+    /**
      * Creates the window that hosts every view.
      *
      * @return the application window, not yet visible
@@ -205,6 +264,9 @@ public class AppBuilder {
         application.setLocationRelativeTo(null);
         application.setLayout(new BorderLayout());
         application.add(cardPanel, BorderLayout.CENTER);
+        if (demoCalendarMenuBar != null) {
+            application.setJMenuBar(demoCalendarMenuBar);
+        }
 
         viewManagerModel.setState(signupView.getViewName());
         viewManagerModel.firePropertyChanged();
