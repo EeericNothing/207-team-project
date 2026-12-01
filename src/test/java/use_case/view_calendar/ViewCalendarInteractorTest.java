@@ -183,7 +183,7 @@ class ViewCalendarInteractorTest {
     }
 
     private Event event(int id, String name, LocalDateTime start, int hours) {
-        return new Event(id, name, "", new TimeSlot(start, start.plusHours(hours)), alice);
+        return new Event(id, name, "", new TimeSlot(start, start.plusHours(hours)), alice.getId());
     }
 
     private static List<String> names(List<EventSummary> events) {

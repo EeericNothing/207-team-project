@@ -25,14 +25,14 @@ public class Event {
      */
 
     public Event(int id, String eventName, String eventDescription, TimeSlot time,
-                 User author) {
+                 int authorID) {
         this.id = id;
         this.eventName = eventName;
         this.eventDescription = eventDescription;
         this.time = time;
-        this.authorID = author.getId();
+        this.authorID = authorID;
         this.attendeeIDs = new HashSet<Integer>();
-        this.attendeeIDs.add(author.getId());
+        this.attendeeIDs.add(authorID);
     }
 
     public int getId() {
@@ -53,6 +53,10 @@ public class Event {
 
     public boolean isAuthor(User author) {
         return authorID == author.getId();
+    }
+
+    public int getAuthorId() {
+        return authorID;
     }
 
     public Set<Integer> getAttendeeIDs() {

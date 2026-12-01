@@ -65,8 +65,9 @@ public class AddEventInteractor implements AddEventInputBoundary {
         if (description == null) {
             description = "";
         }
-        final Event event = new Event(Event.UNSAVED_ID, inputData.getName().trim(), description,
-                new TimeSlot(inputData.getStart(), inputData.getEnd()), author);
+        final Event event;
+        event = new Event(Event.UNSAVED_ID, inputData.getName().trim(), description,
+                new TimeSlot(inputData.getStart(), inputData.getEnd()),author.getId());
 
         final Event saved = eventDataAccess.save(event, inputData.getCalendarId());
         presenter.prepareSuccessView(new AddEventOutputData(saved.getId(), saved.getEventName()));
