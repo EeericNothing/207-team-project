@@ -2,11 +2,13 @@ package app;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.time.LocalDate;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
+import data_access.InMemoryCalendarDataAccessObject;
 import data_access.InMemoryUserDataAccessObject;
 import data_access.PlainTextPasswordHasher;
 import data_access.SupabaseClient;
@@ -23,6 +25,9 @@ import interface_adapter.logout.LogoutPresenter;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
+import interface_adapter.view_calendar.CalendarViewModel;
+import interface_adapter.view_calendar.ViewCalendarController;
+import interface_adapter.view_calendar.ViewCalendarPresenter;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.PasswordHasher;
 import use_case.login.LoginUserDataAccessInterface;
@@ -37,6 +42,10 @@ import use_case.signup.SignupInputBoundary;
 import use_case.signup.SignupInteractor;
 import use_case.signup.SignupOutputBoundary;
 import use_case.signup.SignupUserDataAccessInterface;
+import use_case.view_calendar.ViewCalendarInputBoundary;
+import use_case.view_calendar.ViewCalendarInteractor;
+import use_case.view_calendar.ViewCalendarOutputBoundary;
+import view.CalendarView;
 import view.LoggedInView;
 import view.LoginView;
 import view.SignupView;
@@ -86,6 +95,15 @@ public class AppBuilder {
     private LoginViewModel loginViewModel;
     private LoggedInView loggedInView;
     private LoggedInViewModel loggedInViewModel;
+
+    /**
+     * Where calendars live. For now this is sample data held in memory; the Supabase
+     * version replaces this one line.
+     */
+    private final InMemoryCalendarDataAccessObject calendarDataAccess = DemoCalendarData.seed(LocalDate.now());
+    private CalendarView calendarView;
+    private CalendarViewModel calendarViewModel;
+    private ViewCalendarController viewCalendarController;
 
     /**
      * Chooses where accounts are stored and prepares the window.
@@ -166,13 +184,15 @@ public class AppBuilder {
     }
 
     /**
-     * Wires the log-in use case to its screen.
+     * Wires the log-in use case to its screen. A user who logs in lands on the calendar, so the
+     * Calendar View use case has to have been wired first.
      *
      * @return this builder
      */
     public AppBuilder addLoginUseCase() {
-        final LoginOutputBoundary loginPresenter =
-                new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel, signupViewModel.getViewName());
+        final LoginOutputBoundary loginPresenter = new OpenCalendarAfterLogin(
+                new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel, signupViewModel.getViewName()),
+                viewCalendarController, DemoCalendarData.CALENDAR_ID);
         final LoginInputBoundary loginInteractor =
                 new LoginInteractor(loginDataAccess, loginPresenter, passwordHasher);
         loginView.setLoginController(new LoginController(loginInteractor));
@@ -180,7 +200,8 @@ public class AppBuilder {
     }
 
     /**
-     * Wires the log-out use case to its screen.
+     * Wires the log-out use case to the screens that offer it: the logged-in screen and the
+     * calendar screen, which has to have been added first.
      *
      * @return this builder
      */
@@ -189,7 +210,35 @@ public class AppBuilder {
                 new LogoutPresenter(loggedInViewModel, loginViewModel, viewManagerModel);
         final LogoutInputBoundary logoutInteractor =
                 new LogoutInteractor(logoutDataAccess, logoutPresenter);
-        loggedInView.setLogoutController(new LogoutController(logoutInteractor));
+        final LogoutController logoutController = new LogoutController(logoutInteractor);
+        loggedInView.setLogoutController(logoutController);
+        calendarView.setLogoutAction(() -> logoutController.execute(loggedInViewModel.getState().getUsername()));
+        return this;
+    }
+
+    /**
+     * Adds the screen that shows one shared calendar.
+     *
+     * @return this builder
+     */
+    public AppBuilder addCalendarView() {
+        calendarViewModel = new CalendarViewModel();
+        calendarView = new CalendarView(calendarViewModel);
+        cardPanel.add(calendarView, calendarView.getViewName());
+        return this;
+    }
+
+    /**
+     * Wires the Calendar View use case to its screen.
+     *
+     * @return this builder
+     */
+    public AppBuilder addViewCalendarUseCase() {
+        final ViewCalendarOutputBoundary viewCalendarPresenter =
+                new ViewCalendarPresenter(calendarViewModel, viewManagerModel);
+        final ViewCalendarInputBoundary viewCalendarInteractor =
+                new ViewCalendarInteractor(calendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
+        viewCalendarController = new ViewCalendarController(viewCalendarInteractor);
         return this;
     }
 
