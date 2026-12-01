@@ -191,9 +191,12 @@ public class AppBuilder {
      * @return this builder
      */
     public AppBuilder addLoginUseCase() {
-        final LoginOutputBoundary loginPresenter = new OpenCalendarAfterLogin(
-                new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel, signupViewModel.getViewName()),
-                viewCalendarController, DemoCalendarData.CALENDAR_ID);
+        final LoginOutputBoundary loginPresenter = new AdmitToDemoCalendar(
+                new OpenCalendarAfterLogin(
+                        new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel,
+                                signupViewModel.getViewName()),
+                        viewCalendarController, DemoCalendarData.CALENDAR_ID),
+                calendarDataAccess, currentUserDataAccess);
         final LoginInputBoundary loginInteractor =
                 new LoginInteractor(loginDataAccess, loginPresenter, passwordHasher);
         loginView.setLoginController(new LoginController(loginInteractor));
