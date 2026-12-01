@@ -27,6 +27,9 @@ import entity.User;
 import entity.UserFactory;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.create_calendar.CreateCalendarController;
+import interface_adapter.create_calendar.CreateCalendarPresenter;
+import interface_adapter.create_calendar.CreateCalendarState;
+import interface_adapter.create_calendar.CreateCalendarViewModel;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
@@ -43,8 +46,6 @@ import interface_adapter.view_calendar.ViewCalendarPresenter;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.PasswordHasher;
 import use_case.create_calendar.CreateCalendarInteractor;
-import use_case.create_calendar.CreateCalendarOutputBoundary;
-import use_case.create_calendar.CreateCalendarOutputData;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.logout.LogoutUserDataAccessInterface;
 import use_case.login.LoginInputBoundary;
@@ -289,28 +290,15 @@ public class AppBuilder {
         form.add(password);
         form.add(error);
 
-        final CreateCalendarOutputBoundary presenter = new CreateCalendarOutputBoundary() {
-            @Override
-            public void prepareSuccessView(CreateCalendarOutputData output) {
-                final User user = currentUserDataAccess.getCurrentUser();
-                calendarDataAccess.saveUsername(user.getId(), user.getUsername());
-                createdCalendars.computeIfAbsent(user.getId(), id -> new LinkedHashMap<>())
-                        .put(output.getCalendarId(), output.getCalendarName());
-                viewCalendarController.execute(output.getCalendarId());
-            }
-
-            @Override
-            public void prepareFailView(String message) {
-                error.setText(message);
-            }
-        };
+        final CreateCalendarViewModel createViewModel = new CreateCalendarViewModel();
+        createViewModel.addPropertyChangeListener(event -> error.setText(createViewModel.getState().getErrorMessage()));
+        final CreateCalendarPresenter presenter = new CreateCalendarPresenter(createViewModel);
         final CreateCalendarController controller = new CreateCalendarController(
                 new CreateCalendarInteractor(currentUserDataAccess, calendarDataAccess, passwordHasher, presenter));
 
         final Object[] options = {"Create", "Cancel"};
         while (JOptionPane.showOptionDialog(calendarView, form, "Create calendar",
                 JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]) == 0) {
-            error.setText("");
             final char[] enteredPassword = password.getPassword();
             try {
                 controller.execute(name.getText(), new String(enteredPassword));
@@ -318,7 +306,13 @@ public class AppBuilder {
             finally {
                 Arrays.fill(enteredPassword, '\0');
             }
-            if (error.getText().isEmpty()) {
+            final CreateCalendarState state = createViewModel.getState();
+            if (state.getCalendarId() != null) {
+                final User user = currentUserDataAccess.getCurrentUser();
+                calendarDataAccess.saveUsername(user.getId(), user.getUsername());
+                createdCalendars.computeIfAbsent(user.getId(), id -> new LinkedHashMap<>())
+                        .put(state.getCalendarId(), state.getCalendarName());
+                viewCalendarController.execute(state.getCalendarId());
                 break;
             }
         }
