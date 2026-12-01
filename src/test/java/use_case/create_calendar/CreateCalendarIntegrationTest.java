@@ -10,6 +10,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import data_access.InMemoryCalendarDataAccessObject;
+import data_access.PlainTextPasswordHasher;
 import entity.CommonUserFactory;
 import entity.SharedCalendar;
 import entity.User;
@@ -23,10 +24,11 @@ class CreateCalendarIntegrationTest {
         final User creator = new CommonUserFactory().createStored(7, "eric", "eric@example.com", "account-password");
         final InMemoryCalendarDataAccessObject calendars = new InMemoryCalendarDataAccessObject();
         final RecordingPresenter presenter = new RecordingPresenter();
+        final String password = "calendar-password";
         final CreateCalendarController controller = new CreateCalendarController(
-                new CreateCalendarInteractor(() -> creator, calendars, password -> "test-hash", presenter));
+                new CreateCalendarInteractor(() -> creator, calendars, new PlainTextPasswordHasher(), presenter));
 
-        controller.execute("Study group", "calendar-password");
+        controller.execute("Study group", password);
 
         assertNotNull(presenter.result, "The controller submission should produce a success result");
         final int calendarId = presenter.result.getCalendarId();
@@ -34,6 +36,7 @@ class CreateCalendarIntegrationTest {
         assertEquals(calendarId, savedCalendar.getCalendarId());
         assertEquals("Study group", presenter.result.getCalendarName());
         assertEquals("Study group", savedCalendar.getCalendarName());
+        assertEquals(password, savedCalendar.getCalendarPassword());
         assertEquals(Set.of(creator.getId()), savedCalendar.getMemberIds());
         assertTrue(savedCalendar.getEventIDs().isEmpty());
     }
