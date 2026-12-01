@@ -27,7 +27,9 @@ public final class Main {
                     .addSignupView()
                     .addLoginView()
                     .addLoggedInView()
+                    .addCalendarView()
                     .addSignupUseCase()
+                    .addViewCalendarUseCase()
                     .addLoginUseCase()
                     .addLogoutUseCase()
                     .build();
