@@ -69,8 +69,31 @@ public final class UiTheme {
     /** Something the user has to fix. */
     public static final Color ERROR = new Color(0xD93025);
 
+    /** The lines ruling a calendar grid. */
+    public static final Color GRID_LINE = new Color(0xE3E5E9);
+
+    /** The wash over the column for today. */
+    public static final Color TODAY_TINT = new Color(0xFFF8E1);
+
+    /**
+     * The colours an event is drawn in, chosen by its identifier.
+     *
+     * <p>They are pale on purpose: the writing on an event has to stay readable, and a
+     * week with a dozen events should not look like a paint chart.</p>
+     */
+    public static final Color[] EVENT_COLOURS = {
+        new Color(0xBBDEFB),
+        new Color(0xC8E6C9),
+        new Color(0xFFE0B2),
+        new Color(0xE1BEE7),
+        new Color(0xB2EBF2),
+    };
+
     /** The screen's heading. */
     public static final Font TITLE = font(Font.BOLD, 28);
+
+    /** The heading of a screen that is a workspace rather than a form. */
+    public static final Font HEADING = font(Font.BOLD, 20);
 
     /** The sentence under the heading. */
     public static final Font SUBTITLE = font(Font.PLAIN, 14);
