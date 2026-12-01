@@ -1,6 +1,5 @@
 package entity;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -21,7 +20,7 @@ public class Event {
      * @param eventName        the name
      * @param eventDescription the description, which may be empty
      * @param time             when it takes place
-     * @param author           who is creating it
+     * @param authorID         ID of the user who is creating it
      */
 
     public Event(int id, String eventName, String eventDescription, TimeSlot time,
@@ -31,7 +30,7 @@ public class Event {
         this.eventDescription = eventDescription;
         this.time = time;
         this.authorID = authorID;
-        this.attendeeIDs = new HashSet<Integer>();
+        this.attendeeIDs = new HashSet<>();
         this.attendeeIDs.add(authorID);
     }
 
