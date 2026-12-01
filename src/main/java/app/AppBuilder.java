@@ -2,10 +2,19 @@ package app;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.GridLayout;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
 import data_access.InMemoryCalendarDataAccessObject;
@@ -14,8 +23,10 @@ import data_access.PlainTextPasswordHasher;
 import data_access.SupabaseClient;
 import data_access.SupabaseUserDataAccessObject;
 import entity.CommonUserFactory;
+import entity.User;
 import entity.UserFactory;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.create_calendar.CreateCalendarController;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
@@ -26,10 +37,14 @@ import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
 import interface_adapter.view_calendar.CalendarViewModel;
+import interface_adapter.view_calendar.CalendarState;
 import interface_adapter.view_calendar.ViewCalendarController;
 import interface_adapter.view_calendar.ViewCalendarPresenter;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.PasswordHasher;
+import use_case.create_calendar.CreateCalendarInteractor;
+import use_case.create_calendar.CreateCalendarOutputBoundary;
+import use_case.create_calendar.CreateCalendarOutputData;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.logout.LogoutUserDataAccessInterface;
 import use_case.login.LoginInputBoundary;
@@ -101,6 +116,7 @@ public class AppBuilder {
      * version replaces this one line.
      */
     private final InMemoryCalendarDataAccessObject calendarDataAccess = DemoCalendarData.seed(LocalDate.now());
+    private final Map<Integer, Map<Integer, String>> createdCalendars = new HashMap<>();
     private CalendarView calendarView;
     private CalendarViewModel calendarViewModel;
     private ViewCalendarController viewCalendarController;
@@ -239,7 +255,79 @@ public class AppBuilder {
         final ViewCalendarInputBoundary viewCalendarInteractor =
                 new ViewCalendarInteractor(calendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
         viewCalendarController = new ViewCalendarController(viewCalendarInteractor);
+        calendarView.setSidebarActions(this::showPersonalCalendar, viewCalendarController::execute,
+                this::showCreateCalendarDialog, this::showJoinUnavailable);
+        calendarViewModel.addPropertyChangeListener(event -> refreshCalendarSidebar());
         return this;
+    }
+
+    private void showPersonalCalendar() {
+        calendarViewModel.setState(new CalendarState());
+        calendarViewModel.firePropertyChanged();
+    }
+
+    private void refreshCalendarSidebar() {
+        final User user = currentUserDataAccess.getCurrentUser();
+        final Map<Integer, String> calendars = new LinkedHashMap<>();
+        if (user != null) {
+            calendarDataAccess.findById(DemoCalendarData.CALENDAR_ID)
+                    .filter(calendar -> calendar.hasMember(user.getId()))
+                    .ifPresent(calendar -> calendars.put(calendar.getCalendarId(), calendar.getCalendarName()));
+            calendars.putAll(createdCalendars.getOrDefault(user.getId(), Map.of()));
+        }
+        calendarView.setSharedCalendars(calendars);
+    }
+
+    private void showCreateCalendarDialog() {
+        final JTextField name = new JTextField(20);
+        final JPasswordField password = new JPasswordField(20);
+        final JLabel error = new JLabel();
+        final JPanel form = new JPanel(new GridLayout(0, 1, 0, 4));
+        form.add(new JLabel("Calendar name"));
+        form.add(name);
+        form.add(new JLabel("Calendar password"));
+        form.add(password);
+        form.add(error);
+
+        final CreateCalendarOutputBoundary presenter = new CreateCalendarOutputBoundary() {
+            @Override
+            public void prepareSuccessView(CreateCalendarOutputData output) {
+                final User user = currentUserDataAccess.getCurrentUser();
+                calendarDataAccess.saveUsername(user.getId(), user.getUsername());
+                createdCalendars.computeIfAbsent(user.getId(), id -> new LinkedHashMap<>())
+                        .put(output.getCalendarId(), output.getCalendarName());
+                viewCalendarController.execute(output.getCalendarId());
+            }
+
+            @Override
+            public void prepareFailView(String message) {
+                error.setText(message);
+            }
+        };
+        final CreateCalendarController controller = new CreateCalendarController(
+                new CreateCalendarInteractor(currentUserDataAccess, calendarDataAccess, passwordHasher, presenter));
+
+        final Object[] options = {"Create", "Cancel"};
+        while (JOptionPane.showOptionDialog(calendarView, form, "Create calendar",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]) == 0) {
+            error.setText("");
+            final char[] enteredPassword = password.getPassword();
+            try {
+                controller.execute(name.getText(), new String(enteredPassword));
+            }
+            finally {
+                Arrays.fill(enteredPassword, '\0');
+            }
+            if (error.getText().isEmpty()) {
+                break;
+            }
+        }
+        password.setText("");
+    }
+
+    private void showJoinUnavailable() {
+        JOptionPane.showMessageDialog(calendarView, "Joining a calendar is not available yet.", "Join calendar",
+                JOptionPane.INFORMATION_MESSAGE);
     }
 
     /**
