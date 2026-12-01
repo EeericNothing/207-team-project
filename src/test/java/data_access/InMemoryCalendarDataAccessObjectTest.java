@@ -34,7 +34,7 @@ class InMemoryCalendarDataAccessObjectTest {
     @Test
     void getEventsLeavesOutUnknownIds() {
         final LocalDateTime start = LocalDateTime.of(2026, 11, 24, 10, 0);
-        final Event event = new Event(3, "Demo", "", new TimeSlot(start, start.plusHours(1)), author);
+        final Event event = new Event(3, "Demo", "", new TimeSlot(start, start.plusHours(1)), author.getId());
         store.saveEvent(event);
 
         assertEquals(List.of(event), store.getEvents(List.of(3, 4)));
