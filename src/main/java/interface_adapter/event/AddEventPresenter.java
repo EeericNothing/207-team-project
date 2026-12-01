@@ -1,31 +1,37 @@
 package interface_adapter.event;
 
+import interface_adapter.view_calendar.CalendarState;
+import interface_adapter.view_calendar.CalendarViewModel;
+import interface_adapter.view_calendar.ViewCalendarController;
 import use_case.add_event.AddEventOutputBoundary;
 import use_case.add_event.AddEventOutputData;
 
-/**
- * Puts the outcome of adding an event into the form the screens need.
- */
+/** Updates the calendar screen after an event is created or creation fails. */
 public class AddEventPresenter implements AddEventOutputBoundary {
 
-    private final EventViewModel eventViewModel;
+    private final CalendarViewModel calendarViewModel;
+    private final ViewCalendarController viewCalendarController;
 
-    /**
-     * Creates the presenter.
-     *
-     * @param eventViewModel the state the event screens show
-     */
-    public AddEventPresenter(EventViewModel eventViewModel) {
-        this.eventViewModel = eventViewModel;
+    public AddEventPresenter(CalendarViewModel calendarViewModel,
+                             ViewCalendarController viewCalendarController) {
+        this.calendarViewModel = calendarViewModel;
+        this.viewCalendarController = viewCalendarController;
     }
 
     @Override
-    public void prepareSuccessView(AddEventOutputData response) {
-        eventViewModel.succeeded("Event created.", response.getEventId(), response.getEventName(), false);
+    public void prepareSuccessView(AddEventOutputData outputData) {
+        final CalendarState state = calendarViewModel.getState();
+        state.setErrorMessage(null);
+        state.setEventCreationSucceeded(true);
+        calendarViewModel.firePropertyChanged();
+        viewCalendarController.execute(state.getCalendarId());
     }
 
     @Override
     public void prepareFailView(String errorMessage) {
-        eventViewModel.failed(errorMessage);
+        final CalendarState state = calendarViewModel.getState();
+        state.setErrorMessage(errorMessage);
+        state.setEventCreationSucceeded(false);
+        calendarViewModel.firePropertyChanged();
     }
 }

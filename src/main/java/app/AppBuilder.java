@@ -16,6 +16,8 @@ import data_access.SupabaseUserDataAccessObject;
 import entity.CommonUserFactory;
 import entity.UserFactory;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.event.AddEventController;
+import interface_adapter.event.AddEventPresenter;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
@@ -30,6 +32,10 @@ import interface_adapter.view_calendar.ViewCalendarController;
 import interface_adapter.view_calendar.ViewCalendarPresenter;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.PasswordHasher;
+import use_case.add_event.AddEventDataAccessInterface;
+import use_case.add_event.AddEventInputBoundary;
+import use_case.add_event.AddEventInteractor;
+import use_case.add_event.AddEventOutputBoundary;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.logout.LogoutUserDataAccessInterface;
 import use_case.login.LoginInputBoundary;
@@ -239,6 +245,24 @@ public class AppBuilder {
         final ViewCalendarInputBoundary viewCalendarInteractor =
                 new ViewCalendarInteractor(calendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
         viewCalendarController = new ViewCalendarController(viewCalendarInteractor);
+        return this;
+    }
+
+    public AppBuilder addAddEventUseCase() {
+        final AddEventOutputBoundary addEventPresenter =
+                new AddEventPresenter(calendarViewModel, viewCalendarController);
+
+        final AddEventInputBoundary addEventInteractor =
+                new AddEventInteractor(
+                        (AddEventDataAccessInterface) calendarDataAccess,
+                        currentUserDataAccess,
+                        addEventPresenter
+                );
+
+        calendarView.setAddEventController(
+                new AddEventController(addEventInteractor)
+        );
+
         return this;
     }
 

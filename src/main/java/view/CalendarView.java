@@ -1,10 +1,6 @@
 package view;
 
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Point;
+import java.awt.*;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.time.Clock;
@@ -12,6 +8,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -19,6 +18,10 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JDialog;
+import javax.swing.JTextField;
+import javax.swing.JTextArea;
+import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -29,6 +32,7 @@ import view.week_grid.EventSelectionListener;
 import view.week_grid.LaidOutBlock;
 import view.week_grid.WeekGridPanel;
 import view.week_grid.WeekWindow;
+import interface_adapter.event.AddEventController;
 
 /**
  * The screen that shows one shared calendar: its name, its id, a week of its events as a
@@ -56,6 +60,8 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final JLabel weekLabel = new JLabel(" ", SwingConstants.CENTER);
     private final DefaultListModel<String> memberListModel = new DefaultListModel<>();
     private final JButton logOutButton = new JButton(CalendarViewModel.LOGOUT_LABEL);
+    private final JButton addEventButton = new JButton("Add Event");
+    private AddEventController addEventController;
     private final JLabel statusLabel = new JLabel(" ");
     private final WeekGridPanel weekGrid;
     private final JScrollPane gridScrollPane;
@@ -130,11 +136,148 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
     private JPanel buildMembers() {
         final JPanel panel = new JPanel(new BorderLayout(0, GAP / 2));
-        panel.add(new JLabel(CalendarViewModel.MEMBERS_LABEL), BorderLayout.NORTH);
+
+        final JPanel heading = new JPanel(new BorderLayout(0, GAP / 2));
+        heading.add(addEventButton, BorderLayout.NORTH);
+        heading.add(new JLabel(CalendarViewModel.MEMBERS_LABEL), BorderLayout.SOUTH);
+
+        addEventButton.addActionListener(event -> showAddEventWindow());
+
+        panel.add(heading, BorderLayout.NORTH);
+
         final JScrollPane scrollPane = new JScrollPane(new JList<>(memberListModel));
         scrollPane.setPreferredSize(new Dimension(MEMBER_LIST_WIDTH, MEMBER_LIST_HEIGHT));
         panel.add(scrollPane, BorderLayout.CENTER);
+
         return panel;
+    }
+
+    private void showAddEventWindow() {
+        final Window owner = SwingUtilities.getWindowAncestor(this);
+        final JDialog dialog = new JDialog(
+                owner, "Add Event", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+        final JPanel form = new JPanel(new java.awt.GridBagLayout());
+        form.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        final java.awt.GridBagConstraints constraints =
+                new java.awt.GridBagConstraints();
+
+        constraints.insets = new java.awt.Insets(5, 5, 5, 5);
+        constraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        constraints.weightx = 1.0;
+
+        final JTextField nameField = new JTextField(24);
+        final JTextArea descriptionArea = new JTextArea(4, 24);
+        descriptionArea.setLineWrap(true);
+        descriptionArea.setWrapStyleWord(true);
+
+        final JTextField startField = new JTextField(24);
+        final JTextField endField = new JTextField(24);
+
+        addFormRow(form, constraints, 0, "Event name:", nameField);
+        addFormRow(form, constraints, 1, "Description:",
+                new JScrollPane(descriptionArea));
+        addFormRow(form, constraints, 2,
+                "Start (yyyy-MM-dd HH:mm):", startField);
+        addFormRow(form, constraints, 3,
+                "End (yyyy-MM-dd HH:mm):", endField);
+
+        final JPanel actionButtons = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT, GAP, 0));
+
+        final JButton saveButton = new JButton("Save");
+        final JButton discardButton = new JButton("Discard");
+
+        saveButton.addActionListener(event -> {
+            if (addEventController == null) {
+                statusLabel.setText("Event creation is not available.");
+                return;
+            }
+
+            try {
+                final DateTimeFormatter formatter =
+                        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+                final LocalDateTime start =
+                        LocalDateTime.parse(startField.getText().trim(), formatter);
+
+                final LocalDateTime end =
+                        LocalDateTime.parse(endField.getText().trim(), formatter);
+
+                final CalendarState state = calendarViewModel.getState();
+                state.setEventCreationSucceeded(false);
+
+                addEventController.execute(
+                        state.getCalendarId(),
+                        nameField.getText(),
+                        descriptionArea.getText(),
+                        start,
+                        end
+                );
+
+                if (state.isEventCreationSucceeded()) {
+                    dialog.dispose();
+                }
+                else if (state.getErrorMessage() != null) {
+                    JOptionPane.showMessageDialog(
+                            dialog,
+                            state.getErrorMessage(),
+                            "Could not add event",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+            catch (DateTimeParseException exception) {
+                JOptionPane.showMessageDialog(
+                        dialog,
+                        "Enter both dates as yyyy-MM-dd HH:mm, and make sure they are valid.",
+                        "Invalid date or time",
+                        JOptionPane.ERROR_MESSAGE
+                );
+            }
+        });
+
+        discardButton.addActionListener(event -> dialog.dispose());
+
+        actionButtons.add(saveButton);
+        actionButtons.add(discardButton);
+
+        constraints.gridx = 0;
+        constraints.gridy = 4;
+        constraints.gridwidth = 2;
+        constraints.anchor = java.awt.GridBagConstraints.EAST;
+        constraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+
+        form.add(actionButtons, constraints);
+
+        dialog.setContentPane(form);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    private static void addFormRow(
+            JPanel form,
+            java.awt.GridBagConstraints constraints,
+            int row,
+            String label,
+            java.awt.Component field) {
+
+        constraints.gridx = 0;
+        constraints.gridy = row;
+        constraints.weightx = 0;
+        constraints.fill = java.awt.GridBagConstraints.NONE;
+
+        form.add(new JLabel(label), constraints);
+
+        constraints.gridx = 1;
+        constraints.weightx = 1.0;
+        constraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+
+        form.add(field, constraints);
     }
 
     private JPanel buildStatusBar() {
@@ -176,6 +319,10 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
      */
     public void addEventSelectionListener(EventSelectionListener listener) {
         weekGrid.addEventSelectionListener(listener);
+    }
+
+    public void setAddEventController(AddEventController controller) {
+        this.addEventController = controller;
     }
 
     @Override

@@ -20,18 +20,27 @@ public class Event {
      * @param eventName        the name
      * @param eventDescription the description, which may be empty
      * @param time             when it takes place
-     * @param authorID         ID of the user who is creating it
+     * @param authorID         ID ofthe User who is creating it
      */
 
     public Event(int id, String eventName, String eventDescription, TimeSlot time,
                  int authorID) {
+        this(id, eventName, eventDescription, time, authorID, Set.of(authorID));
+    }
+
+    private Event(int id, String eventName, String eventDescription, TimeSlot time,
+                  int authorID, Set<Integer> attendeeIDs) {
         this.id = id;
         this.eventName = eventName;
         this.eventDescription = eventDescription;
         this.time = time;
         this.authorID = authorID;
-        this.attendeeIDs = new HashSet<>();
-        this.attendeeIDs.add(authorID);
+        this.attendeeIDs = new HashSet<>(attendeeIDs);
+    }
+
+    /** Returns a copy of this event with the identifier assigned by storage. */
+    public Event withId(int assignedId) {
+        return new Event(assignedId, eventName, eventDescription, time, authorID, attendeeIDs);
     }
 
     public int getId() {
@@ -50,12 +59,12 @@ public class Event {
         return time;
     }
 
-    public boolean isAuthor(User author) {
-        return authorID == author.getId();
+    public int getAuthorID() {
+        return authorID;
     }
 
-    public int getAuthorId() {
-        return authorID;
+    public boolean isAuthor(User author) {
+        return authorID == author.getId();
     }
 
     public Set<Integer> getAttendeeIDs() {

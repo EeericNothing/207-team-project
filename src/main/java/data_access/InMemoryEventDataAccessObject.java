@@ -30,7 +30,7 @@ public class InMemoryEventDataAccessObject implements AddEventDataAccessInterfac
     @Override
     public Event save(Event event, int calendarId) {
         final Event stored = new Event(nextId, event.getEventName(), event.getEventDescription(),
-                event.getTime(), event.getAuthorId());
+                event.getTime(), event.getAuthorID());
         events.put(nextId, stored);
         calendarOfEvent.put(nextId, calendarId);
         nextId++;
