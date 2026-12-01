@@ -5,12 +5,24 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class Event {
+    public static final int UNSAVED_ID = 0;
+
     private final int id;
     private String eventName;
     private String eventDescription;
     private TimeSlot time;
     private final int authorID;
     private final Set<Integer> attendeeIDs;
+
+    /**
+     * Creates a new event whose only attendee is its author.
+     *
+     * @param id               the identifier, or {@link #UNSAVED_ID}
+     * @param eventName        the name
+     * @param eventDescription the description, which may be empty
+     * @param time             when it takes place
+     * @param author           who is creating it
+     */
 
     public Event(int id, String eventName, String eventDescription, TimeSlot time,
                  User author) {
