@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import entity.Event;
 import entity.SharedCalendar;
+import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
 /**
@@ -17,11 +19,41 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
  * to demo the calendar screen before the Supabase version exists. The two are meant to
  * be interchangeable: an interactor cannot tell which one it was given.</p>
  */
-public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface {
+public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface,
+        CreateCalendarDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
     private final Map<Integer, Event> events = new HashMap<>();
     private final Map<Integer, String> usernames = new HashMap<>();
+    private int nextId = 1;
+
+    /** {@inheritDoc} */
+    @Override
+    public int createWithFirstMember(String name, String passwordHash, int creatorId) {
+        while (calendars.containsKey(nextId)) {
+            nextId++;
+        }
+        final int calendarId = nextId;
+        saveCalendar(new SharedCalendar(calendarId, name, passwordHash, Set.of(creatorId), List.of()));
+        nextId++;
+        return calendarId;
+    }
+
+    /**
+     * Looks up a calendar and returns an independent copy of its state.
+     *
+     * @param calendarId the ID assigned when the calendar was saved
+     * @return the copied calendar, or an empty result if the ID is unknown
+     */
+    public Optional<SharedCalendar> findById(int calendarId) {
+        return Optional.ofNullable(getCalendar(calendarId))
+                .map(calendar -> new SharedCalendar(
+                        calendar.getCalendarId(),
+                        calendar.getCalendarName(),
+                        calendar.getCalendarPassword(),
+                        calendar.getMemberIds(),
+                        calendar.getEventIDs()));
+    }
 
     /**
      * Stores a calendar, replacing any with the same id.
