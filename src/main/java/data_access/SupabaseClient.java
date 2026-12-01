@@ -89,12 +89,34 @@ public class SupabaseClient {
         return readArray(request);
     }
 
+    /**
+     * Calls a database function that returns rows.
+     *
+     * @param function the database function name
+     * @param arguments the JSON object keyed by the function's parameter names
+     * @return the rows returned by the function
+     * @throws DataAccessException if the call fails or the response is not an array
+     */
+    public JSONArray callFunction(String function, JSONObject arguments) {
+        final Request request = new Request.Builder()
+                .url(restUrl().addPathSegment("rpc").addPathSegment(function).build())
+                .post(RequestBody.create(arguments.toString(), JSON_TYPE))
+                .header("apikey", apiKey)
+                .build();
+
+        return readArray(request);
+    }
+
     private HttpUrl.Builder tableUrl(String table) {
+        return restUrl().addPathSegment(table);
+    }
+
+    private HttpUrl.Builder restUrl() {
         final HttpUrl parsed = HttpUrl.parse(baseUrl);
         if (parsed == null) {
             throw new DataAccessException("The Supabase URL in config.properties is not a URL: " + baseUrl);
         }
-        return parsed.newBuilder().addPathSegments(REST_PATH).addPathSegment(table);
+        return parsed.newBuilder().addPathSegments(REST_PATH);
     }
 
     /**
