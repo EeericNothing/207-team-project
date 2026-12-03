@@ -5,34 +5,35 @@ import use_case.join_calendar.JoinCalendarOutputBoundary;
 import use_case.join_calendar.JoinCalendarOutputData;
 
 /**
- * Opens the joined calendar or records an error for the join form.
+ * Opens the joined calendar and publishes feedback to the join form.
  */
 public final class JoinCalendarPresenter implements JoinCalendarOutputBoundary {
 
     private final ViewCalendarController viewCalendarController;
-    private String errorMessage;
+    private final JoinCalendarViewModel joinCalendarViewModel;
 
     /**
      * Creates a presenter for the two join outcomes.
      *
      * @param viewCalendarController opens the shared calendar with the given ID
+     * @param joinCalendarViewModel holds the join form feedback
      */
-    public JoinCalendarPresenter(ViewCalendarController viewCalendarController) {
+    public JoinCalendarPresenter(ViewCalendarController viewCalendarController,
+                                 JoinCalendarViewModel joinCalendarViewModel) {
         this.viewCalendarController = viewCalendarController;
+        this.joinCalendarViewModel = joinCalendarViewModel;
     }
 
     @Override
     public void prepareSuccessView(JoinCalendarOutputData output) {
-        errorMessage = null;
         viewCalendarController.execute(output.getCalendarId());
+        joinCalendarViewModel.getState().setErrorMessage(null);
+        joinCalendarViewModel.firePropertyChanged();
     }
 
     @Override
     public void prepareFailView(String message) {
-        errorMessage = message;
-    }
-
-    public String getErrorMessage() {
-        return errorMessage;
+        joinCalendarViewModel.getState().setErrorMessage(message);
+        joinCalendarViewModel.firePropertyChanged();
     }
 }

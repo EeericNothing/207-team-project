@@ -2,14 +2,17 @@ package data_access;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
 import entity.Event;
 import entity.SharedCalendar;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
+import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
 /**
@@ -20,7 +23,7 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
  * be interchangeable: an interactor cannot tell which one it was given.</p>
  */
 public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface,
-        CreateCalendarDataAccessInterface {
+        CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
     private final Map<Integer, Event> events = new HashMap<>();
@@ -29,7 +32,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
 
     /** {@inheritDoc} */
     @Override
-    public int createWithFirstMember(String name, String passwordHash, int creatorId) {
+    public synchronized int createWithFirstMember(String name, String passwordHash, int creatorId) {
         while (calendars.containsKey(nextId)) {
             nextId++;
         }
@@ -39,13 +42,42 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
         return calendarId;
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public synchronized boolean joinIfCredentialsMatch(int calendarId, String passwordHash, int userId) {
+        final SharedCalendar calendar = calendars.get(calendarId);
+        if (calendar == null || passwordHash == null
+                || !Objects.equals(passwordHash, calendar.getCalendarPassword())) {
+            return false;
+        }
+        calendar.addMember(userId);
+        return true;
+    }
+
+    /**
+     * Lists the shared calendars the user can open, in calendar ID order.
+     *
+     * @param userId the member's ID
+     * @return the calendar names keyed by ID
+     */
+    public synchronized Map<Integer, String> getCalendarsForMember(int userId) {
+        final Map<Integer, String> memberships = new LinkedHashMap<>();
+        calendars.keySet().stream().sorted().forEach(calendarId -> {
+            final SharedCalendar calendar = calendars.get(calendarId);
+            if (calendar.hasMember(userId)) {
+                memberships.put(calendarId, calendar.getCalendarName());
+            }
+        });
+        return memberships;
+    }
+
     /**
      * Looks up a calendar and returns an independent copy of its state.
      *
      * @param calendarId the ID assigned when the calendar was saved
      * @return the copied calendar, or an empty result if the ID is unknown
      */
-    public Optional<SharedCalendar> findById(int calendarId) {
+    public synchronized Optional<SharedCalendar> findById(int calendarId) {
         return Optional.ofNullable(getCalendar(calendarId))
                 .map(calendar -> new SharedCalendar(
                         calendar.getCalendarId(),
@@ -60,7 +92,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
      *
      * @param calendar the calendar to store
      */
-    public void saveCalendar(SharedCalendar calendar) {
+    public synchronized void saveCalendar(SharedCalendar calendar) {
         calendars.put(calendar.getCalendarId(), calendar);
     }
 
@@ -84,7 +116,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
     }
 
     @Override
-    public SharedCalendar getCalendar(int calendarId) {
+    public synchronized SharedCalendar getCalendar(int calendarId) {
         return calendars.get(calendarId);
     }
 
