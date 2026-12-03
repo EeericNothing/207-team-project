@@ -22,9 +22,11 @@ import java.util.Locale;
 import java.util.Optional;
 
 import javax.swing.JPanel;
+import javax.swing.Scrollable;
 
 import interface_adapter.view_calendar.CalendarEventItem;
 import interface_adapter.view_calendar.CalendarViewModel;
+import view.components.UiTheme;
 
 /**
  * Draws one week of a calendar as a grid: a column for each day, a row for each hour, and
@@ -34,7 +36,7 @@ import interface_adapter.view_calendar.CalendarViewModel;
  * measurement comes from {@link GridGeometry} and every decision about which events fall
  * in the week from {@link WeekWindow}, so this class is only the painting.</p>
  */
-public class WeekGridPanel extends JPanel {
+public class WeekGridPanel extends JPanel implements Scrollable {
 
     private static final long serialVersionUID = 1L;
 
@@ -45,17 +47,13 @@ public class WeekGridPanel extends JPanel {
     private static final int TEXT_PADDING = 4;
     private static final int HOURS = 24;
     private static final int HOVER_OFFSET = 14;
-    private static final Color HOVER_BACKGROUND = new Color(0xFF, 0xFF, 0xE8);
-    private static final Color GRID_LINE = new Color(0xD8, 0xD8, 0xD8);
-    private static final Color TODAY_TINT = new Color(0xFF, 0xF8, 0xE1);
-    private static final Color TEXT_COLOR = new Color(0x20, 0x20, 0x20);
-    private static final Color[] BLOCK_COLORS = {
-        new Color(0xBB, 0xDE, 0xFB),
-        new Color(0xC8, 0xE6, 0xC9),
-        new Color(0xFF, 0xE0, 0xB2),
-        new Color(0xE1, 0xBE, 0xE7),
-        new Color(0xB2, 0xEB, 0xF2),
-    };
+    // The grid is drawn in the application's own colours, which live in UiTheme and
+    // only there, so that the calendar and the screens around it stay one program.
+    private static final Color HOVER_BACKGROUND = UiTheme.TODAY_TINT;
+    private static final Color GRID_LINE = UiTheme.GRID_LINE;
+    private static final Color TODAY_TINT = UiTheme.TODAY_TINT;
+    private static final Color TEXT_COLOR = UiTheme.TEXT;
+    private static final Color[] BLOCK_COLORS = UiTheme.EVENT_COLOURS;
     private static final DateTimeFormatter DAY_HEADING = DateTimeFormatter.ofPattern("EEE d", Locale.ENGLISH);
 
     private final List<EventSelectionListener> listeners = new ArrayList<>();
@@ -76,7 +74,8 @@ public class WeekGridPanel extends JPanel {
     public WeekGridPanel(WeekWindow week, LocalDate today) {
         this.week = week;
         this.today = today;
-        setBackground(Color.WHITE);
+        setBackground(UiTheme.SURFACE);
+        setFont(UiTheme.SMALL);
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent event) {
@@ -234,6 +233,38 @@ public class WeekGridPanel extends JPanel {
                 HOUR_HEIGHT).totalHeight());
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The week is as wide as the window allows rather than a fixed width. A day is a
+     * column, and seven columns are always all of the week: there is nothing to the side
+     * to scroll to, so scrolling sideways would only ever hide part of the week.</p>
+     */
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return true;
+    }
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        return getPreferredSize();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+        return HOUR_HEIGHT / 2;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+        return visible.height;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return false;
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
@@ -248,14 +279,54 @@ public class WeekGridPanel extends JPanel {
         if (blocks.isEmpty()) {
             drawCentered(g, geometry, CalendarViewModel.NO_EVENTS_THIS_WEEK_LABEL);
         }
+        drawDayHeadings(g, geometry);
         if (hoverText != null) {
             drawHoverBox(g);
         }
         g.dispose();
     }
 
-    private void drawDayColumns(Graphics2D g, GridGeometry geometry) {
+    /**
+     * Draws which day each column is, in a band that stays put while the day scrolls.
+     *
+     * <p>A grid of a whole day does not fit on screen, so the hours are scrolled through.
+     * Headings drawn once at the top would scroll away with them, leaving seven columns
+     * that no longer say which day they are. The band is drawn last, over everything
+     * else, at the top of whatever part of the grid is on show.</p>
+     *
+     * @param g        what to draw on
+     * @param geometry where the columns and the band are
+     */
+    private void drawDayHeadings(Graphics2D g, GridGeometry geometry) {
+        final int top = getVisibleRect().y;
+        final int height = geometry.getHeaderHeight();
         final FontMetrics metrics = g.getFontMetrics();
+
+        g.setColor(getBackground());
+        g.fillRect(0, top, getWidth(), height);
+
+        for (int day = 0; day < WeekWindow.DAYS; day++) {
+            final int x = geometry.columnX(day);
+            if (week.dayAt(day).equals(today)) {
+                g.setColor(TODAY_TINT);
+                g.fillRect(x, top, geometry.getColumnWidth(), height);
+            }
+            g.setColor(GRID_LINE);
+            g.drawLine(x, top, x, top + height);
+
+            g.setColor(TEXT_COLOR);
+            final String heading = DAY_HEADING.format(week.dayAt(day));
+            g.drawString(heading, x + (geometry.getColumnWidth() - metrics.stringWidth(heading)) / 2,
+                    top + height / 2 + metrics.getAscent() / 2);
+        }
+
+        g.setColor(GRID_LINE);
+        final int right = geometry.columnX(WeekWindow.DAYS);
+        g.drawLine(right, top, right, top + height);
+        g.drawLine(0, top + height, getWidth(), top + height);
+    }
+
+    private void drawDayColumns(Graphics2D g, GridGeometry geometry) {
         for (int day = 0; day < WeekWindow.DAYS; day++) {
             final int x = geometry.columnX(day);
             if (week.dayAt(day).equals(today)) {
@@ -264,10 +335,6 @@ public class WeekGridPanel extends JPanel {
             }
             g.setColor(GRID_LINE);
             g.drawLine(x, 0, x, geometry.totalHeight());
-            g.setColor(TEXT_COLOR);
-            final String heading = DAY_HEADING.format(week.dayAt(day));
-            g.drawString(heading, x + (geometry.getColumnWidth() - metrics.stringWidth(heading)) / 2,
-                    geometry.getHeaderHeight() / 2 + metrics.getAscent() / 2);
         }
         g.setColor(GRID_LINE);
         final int right = geometry.columnX(WeekWindow.DAYS);

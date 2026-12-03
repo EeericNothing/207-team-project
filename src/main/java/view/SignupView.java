@@ -1,23 +1,26 @@
 package view;
 
-import java.awt.Color;
-import java.awt.Component;
+import java.awt.GridBagLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
-import javax.swing.JLabel;
+import javax.swing.JTextArea;
 import javax.swing.JPanel;
-import javax.swing.JPasswordField;
-import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupState;
 import interface_adapter.signup.SignupViewModel;
+import view.components.Card;
+import view.components.FieldIcon;
+import view.components.Form;
+import view.components.LinkButton;
+import view.components.PrimaryButton;
+import view.components.RoundedPasswordField;
+import view.components.RoundedTextField;
+import view.components.UiTheme;
 
 /**
  * The screen where a visitor creates an account.
@@ -25,18 +28,22 @@ import interface_adapter.signup.SignupViewModel;
 public class SignupView extends JPanel implements ActionListener, PropertyChangeListener {
 
     private static final long serialVersionUID = 1L;
-    private static final int FIELD_WIDTH = 18;
 
     private final String viewName;
     private final SignupViewModel signupViewModel;
 
-    private final JTextField usernameInputField = new JTextField(FIELD_WIDTH);
-    private final JTextField emailInputField = new JTextField(FIELD_WIDTH);
-    private final JPasswordField passwordInputField = new JPasswordField(FIELD_WIDTH);
-    private final JPasswordField repeatPasswordInputField = new JPasswordField(FIELD_WIDTH);
-    private final JLabel errorField = new JLabel();
-    private final JButton signUpButton = new JButton(SignupViewModel.SIGNUP_BUTTON_LABEL);
-    private final JButton toLoginButton = new JButton(SignupViewModel.TO_LOGIN_BUTTON_LABEL);
+    private final RoundedTextField usernameInputField =
+            new RoundedTextField(FieldIcon.USER, SignupViewModel.USERNAME_HINT);
+    private final RoundedTextField emailInputField =
+            new RoundedTextField(FieldIcon.EMAIL, SignupViewModel.EMAIL_HINT);
+    private final RoundedPasswordField passwordInputField =
+            new RoundedPasswordField(SignupViewModel.PASSWORD_HINT);
+    private final RoundedPasswordField repeatPasswordInputField =
+            new RoundedPasswordField(SignupViewModel.REPEAT_PASSWORD_HINT);
+
+    private final JTextArea errorField = Form.errorLine();
+    private final JButton signUpButton = new PrimaryButton(SignupViewModel.SIGNUP_BUTTON_LABEL);
+    private final JButton toLoginButton = new LinkButton(SignupViewModel.TO_LOGIN_BUTTON_LABEL);
 
     private SignupController signupController;
 
@@ -50,17 +57,6 @@ public class SignupView extends JPanel implements ActionListener, PropertyChange
         this.viewName = signupViewModel.getViewName();
         signupViewModel.addPropertyChangeListener(this);
 
-        final JLabel title = new JLabel(SignupViewModel.TITLE_LABEL, SwingConstants.CENTER);
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        errorField.setAlignmentX(Component.CENTER_ALIGNMENT);
-        errorField.setForeground(Color.RED);
-
-        final JPanel buttons = new JPanel();
-        buttons.add(signUpButton);
-        final JPanel switchPanel = new JPanel();
-        switchPanel.add(toLoginButton);
-
         signUpButton.addActionListener(this);
         toLoginButton.addActionListener(this);
 
@@ -71,15 +67,42 @@ public class SignupView extends JPanel implements ActionListener, PropertyChange
         passwordInputField.addActionListener(this);
         repeatPasswordInputField.addActionListener(this);
 
-        this.setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        this.add(title);
-        this.add(errorField);
-        this.add(new LabelTextPanel(new JLabel(SignupViewModel.USERNAME_LABEL), usernameInputField));
-        this.add(new LabelTextPanel(new JLabel(SignupViewModel.EMAIL_LABEL), emailInputField));
-        this.add(new LabelTextPanel(new JLabel(SignupViewModel.PASSWORD_LABEL), passwordInputField));
-        this.add(new LabelTextPanel(new JLabel(SignupViewModel.REPEAT_PASSWORD_LABEL), repeatPasswordInputField));
-        this.add(buttons);
-        this.add(switchPanel);
+        final Card card = new Card();
+        card.add(Form.title(SignupViewModel.TITLE_LABEL));
+        card.add(Form.gap(UiTheme.GAP_TIGHT));
+        card.add(Form.subtitle(SignupViewModel.SUBTITLE_LABEL));
+        card.add(Form.gap(UiTheme.GAP_WIDE));
+
+        card.add(Form.fieldLabel(SignupViewModel.USERNAME_LABEL));
+        card.add(Form.gap(UiTheme.GAP_TIGHT));
+        card.add(Form.alignLeft(usernameInputField));
+        card.add(Form.gap(UiTheme.GAP));
+
+        card.add(Form.fieldLabel(SignupViewModel.EMAIL_LABEL));
+        card.add(Form.gap(UiTheme.GAP_TIGHT));
+        card.add(Form.alignLeft(emailInputField));
+        card.add(Form.gap(UiTheme.GAP));
+
+        card.add(Form.fieldLabel(SignupViewModel.PASSWORD_LABEL));
+        card.add(Form.gap(UiTheme.GAP_TIGHT));
+        card.add(Form.alignLeft(passwordInputField));
+        card.add(Form.gap(UiTheme.GAP));
+
+        card.add(Form.fieldLabel(SignupViewModel.REPEAT_PASSWORD_LABEL));
+        card.add(Form.gap(UiTheme.GAP_TIGHT));
+        card.add(Form.alignLeft(repeatPasswordInputField));
+
+        card.add(Form.gap(UiTheme.GAP_TIGHT));
+        card.add(errorField);
+        card.add(Form.gap(UiTheme.GAP_TIGHT));
+        card.add(Form.alignLeft(signUpButton));
+
+        card.add(Form.gap(UiTheme.GAP_WIDE));
+        card.add(Form.footer(SignupViewModel.FOOTER_PROMPT, toLoginButton));
+
+        setLayout(new GridBagLayout());
+        setBackground(UiTheme.BACKGROUND);
+        add(card);
     }
 
     /**
@@ -131,11 +154,6 @@ public class SignupView extends JPanel implements ActionListener, PropertyChange
         passwordInputField.setText(state.getPassword());
         repeatPasswordInputField.setText(state.getRepeatPassword());
 
-        if (state.getErrorMessage() == null) {
-            errorField.setText(" ");
-        }
-        else {
-            errorField.setText(state.getErrorMessage());
-        }
+        Form.showError(errorField, state.getErrorMessage());
     }
 }

@@ -73,6 +73,26 @@ final class DemoCalendarData {
         return store;
     }
 
+    /**
+     * Makes the given user a member of the sample calendar.
+     *
+     * <p>The sample calendar is seeded with three invented members, and a real account
+     * is none of them, so without this the first thing a user sees after signing up is
+     * a calendar they are refused. There is no screen yet for creating or joining a
+     * calendar, so this stands in for one: everyone who logs in is let into the sample.
+     * It goes when those screens arrive.</p>
+     *
+     * @param store the store holding the sample calendar
+     * @param user  whoever just logged in
+     */
+    static void admit(InMemoryCalendarDataAccessObject store, User user) {
+        final SharedCalendar calendar = store.getCalendar(CALENDAR_ID);
+        if (calendar != null && !calendar.hasMember(user.getId())) {
+            calendar.addMember(user.getId());
+            store.saveUsername(user.getId(), user.getUsername());
+        }
+    }
+
     private static Event event(int id, String name, User author, LocalDateTime start, LocalDateTime end) {
         return new Event(id, name, "", new TimeSlot(start, end), author.getId());
     }
