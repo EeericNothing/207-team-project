@@ -13,6 +13,7 @@ public class CalendarState {
     private List<CalendarEventItem> events = new ArrayList<>();
     private List<String> memberNames = new ArrayList<>();
     private String errorMessage;
+    private boolean eventCreationSucceeded;
 
     public int getCalendarId() {
         return calendarId;
@@ -57,5 +58,13 @@ public class CalendarState {
 
     public void setErrorMessage(String errorMessage) {
         this.errorMessage = errorMessage;
+    }
+
+    public boolean isEventCreationSucceeded() {
+        return eventCreationSucceeded;
+    }
+
+    public void setEventCreationSucceeded(boolean eventCreationSucceeded) {
+        this.eventCreationSucceeded = eventCreationSucceeded;
     }
 }

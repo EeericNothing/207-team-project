@@ -28,6 +28,8 @@ import entity.UserFactory;
 import interface_adapter.ApplicationName;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.create_calendar.CreateCalendarController;
+import interface_adapter.event.AddEventController;
+import interface_adapter.event.AddEventPresenter;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
@@ -43,6 +45,9 @@ import interface_adapter.view_calendar.ViewCalendarController;
 import interface_adapter.view_calendar.ViewCalendarPresenter;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.PasswordHasher;
+import use_case.add_event.AddEventInputBoundary;
+import use_case.add_event.AddEventInteractor;
+import use_case.add_event.AddEventOutputBoundary;
 import use_case.create_calendar.CreateCalendarInteractor;
 import use_case.create_calendar.CreateCalendarOutputBoundary;
 import use_case.create_calendar.CreateCalendarOutputData;
@@ -262,6 +267,24 @@ public class AppBuilder {
         calendarView.setSidebarActions(this::showPersonalCalendar, viewCalendarController::execute,
                 this::showCreateCalendarDialog, this::showJoinUnavailable);
         calendarViewModel.addPropertyChangeListener(event -> refreshCalendarSidebar());
+        return this;
+    }
+
+    public AppBuilder addAddEventUseCase() {
+        final AddEventOutputBoundary addEventPresenter =
+                new AddEventPresenter(calendarViewModel, viewCalendarController);
+
+        final AddEventInputBoundary addEventInteractor =
+                new AddEventInteractor(
+                        calendarDataAccess,
+                        currentUserDataAccess,
+                        addEventPresenter
+                );
+
+        calendarView.setAddEventController(
+                new AddEventController(addEventInteractor)
+        );
+
         return this;
     }
 

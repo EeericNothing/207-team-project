@@ -84,4 +84,11 @@ public class SharedCalendar {
     public boolean hasEvent(int eventId) {
         return eventIDs.contains(eventId);
     }
+
+    /** Adds an event identifier to this calendar if it is not already present. */
+    public void addEvent(int eventId) {
+        if (!eventIDs.contains(eventId)) {
+            eventIDs.add(eventId);
+        }
+    }
 }
