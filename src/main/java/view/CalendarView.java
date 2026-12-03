@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.time.LocalTime;
+import java.time.DateTimeException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -25,6 +27,7 @@ import javax.swing.JPanel;
 import javax.swing.JDialog;
 import javax.swing.JTextField;
 import javax.swing.JTextArea;
+import javax.swing.JComboBox;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingConstants;
@@ -32,6 +35,7 @@ import javax.swing.SwingUtilities;
 
 import interface_adapter.view_calendar.CalendarState;
 import interface_adapter.view_calendar.CalendarViewModel;
+import view.components.PrimaryButton;
 import view.components.SecondaryButton;
 import view.components.UiTheme;
 import view.week_grid.EventSelectionListener;
@@ -68,7 +72,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final DefaultListModel<String> memberListModel = new DefaultListModel<>();
     private final JButton logOutButton = new SecondaryButton(CalendarViewModel.LOGOUT_LABEL);
     private final JButton leaveCalendarButton = new SecondaryButton(CalendarViewModel.LEAVE_CALENDAR_LABEL);
-    private final JButton addEventButton = new JButton("Add Event");
+    private final JButton addEventButton = new SecondaryButton("Add Event");
     private AddEventController addEventController;
     private final JLabel statusLabel = new JLabel(" ");
     private final WeekGridPanel weekGrid;
@@ -226,17 +230,20 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
     private void showAddEventWindow() {
         final Window owner = SwingUtilities.getWindowAncestor(this);
-        final JDialog dialog = new JDialog(owner, "Add Event", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        final JDialog dialog = new JDialog(
+                owner, "Add Event",
+                java.awt.Dialog.ModalityType.APPLICATION_MODAL);
 
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
         final JPanel form = new JPanel(new java.awt.GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        form.setBackground(UiTheme.SURFACE);
+        form.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
         final java.awt.GridBagConstraints constraints =
                 new java.awt.GridBagConstraints();
 
-        constraints.insets = new java.awt.Insets(5, 5, 5, 5);
+        constraints.insets = new java.awt.Insets(7, 7, 7, 7);
         constraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         constraints.weightx = 1.0;
 
@@ -245,22 +252,32 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         descriptionArea.setLineWrap(true);
         descriptionArea.setWrapStyleWord(true);
 
-        final JTextField startField = new JTextField(24);
-        final JTextField endField = new JTextField(24);
+        final JScrollPane descriptionScroll = new JScrollPane(descriptionArea);
+
+        // Separate date fields for start and end.
+        final DateFields startDate = createDateFields(today());
+        final DateFields endDate = createDateFields(today());
+
+        // Time dropdowns, with 30-minute intervals.
+        final JComboBox<String> startTime = createTimeDropdown();
+        final JComboBox<String> endTime = createTimeDropdown();
+
+        startTime.setSelectedItem("9:00 AM");
+        endTime.setSelectedItem("10:00 AM");
 
         addFormRow(form, constraints, 0, "Event name:", nameField);
-        addFormRow(form, constraints, 1, "Description:",
-                new JScrollPane(descriptionArea));
-        addFormRow(form, constraints, 2,
-                "Start (yyyy-MM-dd HH:mm):", startField);
-        addFormRow(form, constraints, 3,
-                "End (yyyy-MM-dd HH:mm):", endField);
+        addFormRow(form, constraints, 1, "Description:", descriptionScroll);
+        addFormRow(form, constraints, 2, "Start date:", startDate.panel);
+        addFormRow(form, constraints, 3, "Start time:", startTime);
+        addFormRow(form, constraints, 4, "End date:", endDate.panel);
+        addFormRow(form, constraints, 5, "End time:", endTime);
 
-        final JPanel actionButtons = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, GAP, 0));
+        final JPanel actionButtons =
+                new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
+        actionButtons.setOpaque(false);
 
-        final JButton saveButton = new JButton("Save");
-        final JButton discardButton = new JButton("Discard");
+        final JButton saveButton = new SecondaryButton("Save");
+        final JButton discardButton = new SecondaryButton("Discard");
 
         saveButton.addActionListener(event -> {
             if (addEventController == null) {
@@ -269,14 +286,31 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             }
 
             try {
-                final DateTimeFormatter formatter =
-                        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+                final LocalDate startDateValue = startDate.getDate();
+                final LocalDate endDateValue = endDate.getDate();
+
+                final LocalTime startTimeValue = LocalTime.parse(
+                        (String) startTime.getSelectedItem(),
+                        java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
+
+                final LocalTime endTimeValue = LocalTime.parse(
+                        (String) endTime.getSelectedItem(),
+                        java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
 
                 final LocalDateTime start =
-                        LocalDateTime.parse(startField.getText().trim(), formatter);
+                        LocalDateTime.of(startDateValue, startTimeValue);
 
                 final LocalDateTime end =
-                        LocalDateTime.parse(endField.getText().trim(), formatter);
+                        LocalDateTime.of(endDateValue, endTimeValue);
+
+                if (!end.isAfter(start)) {
+                    JOptionPane.showMessageDialog(
+                            dialog,
+                            "The end date and time must be after the start date and time.",
+                            "Invalid event time",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
 
                 final CalendarState state = calendarViewModel.getState();
                 state.setEventCreationSucceeded(false);
@@ -297,17 +331,15 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                             dialog,
                             state.getErrorMessage(),
                             "Could not add event",
-                            JOptionPane.ERROR_MESSAGE
-                    );
+                            JOptionPane.ERROR_MESSAGE);
                 }
             }
-            catch (DateTimeParseException exception) {
+            catch (DateTimeException | NullPointerException exception) {
                 JOptionPane.showMessageDialog(
                         dialog,
-                        "Enter both dates as yyyy-MM-dd HH:mm, and make sure they are valid.",
+                        "Please select a valid date and time.",
                         "Invalid date or time",
-                        JOptionPane.ERROR_MESSAGE
-                );
+                        JOptionPane.ERROR_MESSAGE);
             }
         });
 
@@ -317,7 +349,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         actionButtons.add(discardButton);
 
         constraints.gridx = 0;
-        constraints.gridy = 4;
+        constraints.gridy = 6;
         constraints.gridwidth = 2;
         constraints.anchor = java.awt.GridBagConstraints.EAST;
         constraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
@@ -330,25 +362,120 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         dialog.setVisible(true);
     }
 
-    private static void addFormRow(
+
+    private JComboBox<String> createTimeDropdown() {
+        final JComboBox<String> dropdown = new JComboBox<>();
+
+        final java.time.format.DateTimeFormatter formatter =
+                java.time.format.DateTimeFormatter.ofPattern("h:mm a");
+
+        for (int hour = 0; hour < 24; hour++) {
+            for (int minute = 0; minute < 60; minute += 30) {
+                final LocalTime time = LocalTime.of(hour, minute);
+                dropdown.addItem(time.format(formatter));
+            }
+        }
+
+        dropdown.setFont(UiTheme.LABEL);
+        return dropdown;
+    }
+
+    private DateFields createDateFields(LocalDate initialDate) {
+        final int currentYear = today().getYear();
+
+        final JComboBox<Integer> year = new JComboBox<>();
+        final JComboBox<Integer> month = new JComboBox<>();
+        final JComboBox<Integer> day = new JComboBox<>();
+
+        // Allow dates from five years ago to five years ahead.
+        for (int y = currentYear - 5; y <= currentYear + 5; y++) {
+            year.addItem(y);
+        }
+
+        for (int m = 1; m <= 12; m++) {
+            month.addItem(m);
+        }
+
+        for (int d = 1; d <= 31; d++) {
+            day.addItem(d);
+        }
+
+        // Automatically populate the current year, month and day.
+        year.setSelectedItem(currentYear);
+        month.setSelectedItem(initialDate.getMonthValue());
+        day.setSelectedItem(initialDate.getDayOfMonth());
+
+        year.setFont(UiTheme.LABEL);
+        month.setFont(UiTheme.LABEL);
+        day.setFont(UiTheme.LABEL);
+
+        final JPanel datePanel = new JPanel(
+                new FlowLayout(FlowLayout.LEFT, 5, 0));
+        datePanel.setOpaque(false);
+
+        datePanel.add(new JLabel("Year"));
+        datePanel.add(year);
+
+        datePanel.add(new JLabel("Month"));
+        datePanel.add(month);
+
+        datePanel.add(new JLabel("Day"));
+        datePanel.add(day);
+
+        return new DateFields(datePanel, year, month, day);
+    }
+
+    private static class DateFields {
+        private final JPanel panel;
+        private final JComboBox<Integer> year;
+        private final JComboBox<Integer> month;
+        private final JComboBox<Integer> day;
+
+        private DateFields(
+                JPanel panel,
+                JComboBox<Integer> year,
+                JComboBox<Integer> month,
+                JComboBox<Integer> day) {
+
+            this.panel = panel;
+            this.year = year;
+            this.month = month;
+            this.day = day;
+        }
+
+        private LocalDate getDate() {
+            return LocalDate.of(
+                    (Integer) year.getSelectedItem(),
+                    (Integer) month.getSelectedItem(),
+                    (Integer) day.getSelectedItem());
+        }
+    }
+
+    private void addFormRow(
             JPanel form,
             java.awt.GridBagConstraints constraints,
             int row,
             String label,
-            java.awt.Component field) {
+            java.awt.Component component) {
+
+        constraints.gridy = row;
+        constraints.gridwidth = 1;
+        constraints.weightx = 0;
 
         constraints.gridx = 0;
-        constraints.gridy = row;
-        constraints.weightx = 0;
-        constraints.fill = java.awt.GridBagConstraints.NONE;
+        constraints.anchor = java.awt.GridBagConstraints.WEST;
 
-        form.add(new JLabel(label), constraints);
+        JLabel fieldLabel = new JLabel(label);
+        fieldLabel.setFont(UiTheme.LABEL);
+        fieldLabel.setForeground(UiTheme.TEXT);
+
+        form.add(fieldLabel, constraints);
 
         constraints.gridx = 1;
-        constraints.weightx = 1.0;
+        constraints.weightx = 1;
         constraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
 
-        form.add(field, constraints);
+        form.add(component, constraints);
     }
 
     private JPanel buildStatusBar() {
