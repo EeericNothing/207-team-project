@@ -25,6 +25,7 @@ import data_access.SupabaseUserDataAccessObject;
 import entity.CommonUserFactory;
 import entity.User;
 import entity.UserFactory;
+import interface_adapter.ApplicationName;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.create_calendar.CreateCalendarController;
 import interface_adapter.logged_in.LoggedInViewModel;
@@ -78,9 +79,9 @@ import view.ViewManager;
  */
 public class AppBuilder {
 
-    private static final String TITLE = "Group Calendar";
-    private static final int WIDTH = 900;
-    private static final int HEIGHT = 600;
+    private static final String TITLE = ApplicationName.NAME;
+    private static final int WIDTH = 1240;
+    private static final int HEIGHT = 780;
 
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel cardPanel = new JPanel(cardLayout);
@@ -206,9 +207,12 @@ public class AppBuilder {
      * @return this builder
      */
     public AppBuilder addLoginUseCase() {
-        final LoginOutputBoundary loginPresenter = new OpenCalendarAfterLogin(
-                new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel, signupViewModel.getViewName()),
-                viewCalendarController, DemoCalendarData.CALENDAR_ID);
+        final LoginOutputBoundary loginPresenter = new AdmitToDemoCalendar(
+                new OpenCalendarAfterLogin(
+                        new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel,
+                                signupViewModel.getViewName()),
+                        viewCalendarController, DemoCalendarData.CALENDAR_ID),
+                calendarDataAccess, currentUserDataAccess);
         final LoginInputBoundary loginInteractor =
                 new LoginInteractor(loginDataAccess, loginPresenter, passwordHasher);
         loginView.setLoginController(new LoginController(loginInteractor));

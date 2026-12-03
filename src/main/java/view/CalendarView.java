@@ -1,7 +1,6 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Point;
@@ -24,11 +23,14 @@ import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JViewport;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 import interface_adapter.view_calendar.CalendarState;
 import interface_adapter.view_calendar.CalendarViewModel;
+import view.components.SecondaryButton;
+import view.components.UiTheme;
 import view.week_grid.EventSelectionListener;
 import view.week_grid.LaidOutBlock;
 import view.week_grid.WeekGridPanel;
@@ -47,6 +49,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
     private static final long serialVersionUID = 1L;
     private static final int GAP = 8;
+    private static final int PADDING = 20;
     private static final int MEMBER_LIST_WIDTH = 180;
     private static final int MEMBER_LIST_HEIGHT = 100;
     private static final int FIRST_HOUR_SHOWN = 7;
@@ -59,8 +62,8 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final JLabel calendarIdLabel = new JLabel(" ", SwingConstants.RIGHT);
     private final JLabel weekLabel = new JLabel(" ", SwingConstants.CENTER);
     private final DefaultListModel<String> memberListModel = new DefaultListModel<>();
-    private final JButton logOutButton = new JButton(CalendarViewModel.LOGOUT_LABEL);
-    private final JButton leaveCalendarButton = new JButton("Leave calendar");
+    private final JButton logOutButton = new SecondaryButton(CalendarViewModel.LOGOUT_LABEL);
+    private final JButton leaveCalendarButton = new SecondaryButton(CalendarViewModel.LEAVE_CALENDAR_LABEL);
     private final JLabel statusLabel = new JLabel(" ");
     private final WeekGridPanel weekGrid;
     private final JScrollPane gridScrollPane;
@@ -101,6 +104,9 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         this.weekGrid = new WeekGridPanel(week, today());
         this.gridScrollPane = new JScrollPane(weekGrid);
         gridScrollPane.getVerticalScrollBar().setUnitIncrement(WeekGridPanel.getHourHeight() / 2);
+        // The day headings are drawn at the top of whatever is on show, so the whole
+        // visible grid has to be repainted as it scrolls rather than shifted in place.
+        gridScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         weekLabel.setText(week.getLabel());
         sidebar = new CalendarSidebar(
                 () -> openPersonalCalendar.run(),
@@ -108,20 +114,54 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                 () -> showCreateDialog.run(),
                 () -> showJoinDialog.run());
 
-        setLayout(new BorderLayout(GAP, GAP));
-        setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
+        calendarNameLabel.setFont(UiTheme.HEADING);
+        calendarNameLabel.setForeground(UiTheme.TEXT);
+        calendarIdLabel.setFont(UiTheme.SMALL);
+        calendarIdLabel.setForeground(UiTheme.TEXT_MUTED);
+        weekLabel.setFont(UiTheme.SMALL_BOLD);
+        weekLabel.setForeground(UiTheme.TEXT);
+
+        setLayout(new BorderLayout(PADDING, PADDING));
+        setBackground(UiTheme.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING));
         add(buildTop(), BorderLayout.NORTH);
         add(sidebar, BorderLayout.WEST);
-        add(gridScrollPane, BorderLayout.CENTER);
+        add(framed(gridScrollPane), BorderLayout.CENTER);
         add(buildMembers(), BorderLayout.EAST);
         add(buildStatusBar(), BorderLayout.SOUTH);
         scrollToMorning();
     }
 
+    /**
+     * Puts a scrolling area on a white surface with a quiet outline, so that it reads as
+     * one panel rather than as a sunken hole in the window.
+     *
+     * @param scrollPane the area to frame
+     * @return the framed area
+     */
+    private static JScrollPane framed(JScrollPane scrollPane) {
+        scrollPane.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER));
+        scrollPane.getViewport().setBackground(UiTheme.SURFACE);
+        scrollPane.setBackground(UiTheme.SURFACE);
+        return scrollPane;
+    }
+
+    /**
+     * Creates a panel that lets what is behind it show through.
+     *
+     * @param layout how to arrange its contents
+     * @return the panel
+     */
+    private static JPanel clearPanel(java.awt.LayoutManager layout) {
+        final JPanel panel = new JPanel(layout);
+        panel.setOpaque(false);
+        return panel;
+    }
+
     private JPanel buildTop() {
-        final JPanel header = new JPanel(new BorderLayout(GAP, GAP));
+        final JPanel header = clearPanel(new BorderLayout(PADDING, PADDING));
         header.add(calendarNameLabel, BorderLayout.CENTER);
-        final JPanel headerActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
+        final JPanel headerActions = clearPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
         leaveCalendarButton.setVisible(false);
         leaveCalendarButton.addActionListener(event -> confirmLeaveCalendar());
         headerActions.add(calendarIdLabel);
@@ -129,39 +169,53 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         headerActions.add(logOutButton);
         header.add(headerActions, BorderLayout.EAST);
 
-        final JButton previous = new JButton(CalendarViewModel.PREVIOUS_WEEK_LABEL);
+        final JButton previous = new SecondaryButton(CalendarViewModel.PREVIOUS_WEEK_LABEL);
         previous.addActionListener(event -> showPreviousWeek());
-        final JButton thisWeek = new JButton(CalendarViewModel.THIS_WEEK_LABEL);
+        final JButton thisWeek = new SecondaryButton(CalendarViewModel.THIS_WEEK_LABEL);
         thisWeek.addActionListener(event -> showThisWeek());
-        final JButton next = new JButton(CalendarViewModel.NEXT_WEEK_LABEL);
+        final JButton next = new SecondaryButton(CalendarViewModel.NEXT_WEEK_LABEL);
         next.addActionListener(event -> showNextWeek());
-        final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, GAP / 2, 0));
+        final JPanel buttons = clearPanel(new FlowLayout(FlowLayout.LEFT, GAP / 2, 0));
         buttons.add(previous);
         buttons.add(thisWeek);
         buttons.add(next);
 
-        final JPanel navigation = new JPanel(new BorderLayout(GAP, GAP));
+        final JPanel navigation = clearPanel(new BorderLayout(PADDING, PADDING));
         navigation.add(buttons, BorderLayout.WEST);
         navigation.add(weekLabel, BorderLayout.CENTER);
 
-        final JPanel top = new JPanel(new BorderLayout(GAP, GAP));
+        final JPanel top = clearPanel(new BorderLayout(PADDING, PADDING));
         top.add(header, BorderLayout.NORTH);
         top.add(navigation, BorderLayout.CENTER);
+        top.setBorder(BorderFactory.createEmptyBorder(0, 0, GAP, 0));
         return top;
     }
 
     private JPanel buildMembers() {
-        final JPanel panel = new JPanel(new BorderLayout(0, GAP / 2));
-        panel.add(new JLabel(CalendarViewModel.MEMBERS_LABEL), BorderLayout.NORTH);
-        final JScrollPane scrollPane = new JScrollPane(new JList<>(memberListModel));
+        final JPanel panel = clearPanel(new BorderLayout(0, GAP / 2));
+
+        final JLabel heading = new JLabel(CalendarViewModel.MEMBERS_LABEL);
+        heading.setFont(UiTheme.LABEL);
+        heading.setForeground(UiTheme.TEXT);
+        panel.add(heading, BorderLayout.NORTH);
+
+        final JList<String> members = new JList<>(memberListModel);
+        members.setFont(UiTheme.SMALL);
+        members.setForeground(UiTheme.TEXT);
+        members.setBackground(UiTheme.SURFACE);
+        members.setBorder(BorderFactory.createEmptyBorder(GAP / 2, GAP, GAP / 2, GAP));
+
+        final JScrollPane scrollPane = framed(new JScrollPane(members));
         scrollPane.setPreferredSize(new Dimension(MEMBER_LIST_WIDTH, MEMBER_LIST_HEIGHT));
         panel.add(scrollPane, BorderLayout.CENTER);
         return panel;
     }
 
     private JPanel buildStatusBar() {
-        statusLabel.setForeground(Color.RED);
-        final JPanel statusBar = new JPanel(new BorderLayout());
+        statusLabel.setFont(UiTheme.SMALL);
+        statusLabel.setForeground(UiTheme.ERROR);
+        final JPanel statusBar = clearPanel(new BorderLayout());
+        statusBar.setBorder(BorderFactory.createEmptyBorder(GAP, 0, 0, 0));
         statusBar.add(statusLabel, BorderLayout.CENTER);
         return statusBar;
     }

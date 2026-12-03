@@ -1,6 +1,7 @@
 package view;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.Map;
 import java.util.function.IntConsumer;
@@ -11,7 +12,10 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JToggleButton;
-import javax.swing.SwingConstants;
+
+import view.components.NavButton;
+import view.components.SecondaryButton;
+import view.components.UiTheme;
 
 /**
  * Shows the calendar switcher and the actions for creating and joining a calendar.
@@ -20,6 +24,10 @@ public final class CalendarSidebar extends JPanel {
 
     private static final long serialVersionUID = 1L;
     private static final int GAP = 8;
+    private static final int WIDTH = 190;
+    private static final String HEADING = "Calendars";
+    private static final String CREATE_LABEL = "Create calendar";
+    private static final String JOIN_LABEL = "Join calendar";
 
     private final JPanel calendarButtons = new JPanel(new GridLayout(0, 1, 0, GAP));
     private final Runnable openPersonalCalendar;
@@ -39,19 +47,32 @@ public final class CalendarSidebar extends JPanel {
         this.openPersonalCalendar = openPersonalCalendar;
         this.openSharedCalendar = openSharedCalendar;
 
-        setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
-        add(new JLabel("Calendars"), BorderLayout.NORTH);
+        setOpaque(false);
+        setPreferredSize(new Dimension(WIDTH, 0));
+        setBorder(BorderFactory.createEmptyBorder(0, 0, 0, GAP));
 
+        final JLabel heading = new JLabel(HEADING);
+        heading.setFont(UiTheme.LABEL);
+        heading.setForeground(UiTheme.TEXT);
+        heading.setBorder(BorderFactory.createEmptyBorder(0, GAP, GAP / 2, 0));
+        add(heading, BorderLayout.NORTH);
+
+        calendarButtons.setOpaque(false);
         final JPanel list = new JPanel(new BorderLayout());
+        list.setOpaque(false);
         list.add(calendarButtons, BorderLayout.NORTH);
         final JScrollPane scrollPane = new JScrollPane(list);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
         add(scrollPane, BorderLayout.CENTER);
 
-        final JPanel actions = new JPanel(new GridLayout(0, 1, 0, GAP));
-        final JButton create = new JButton("Create calendar");
+        final JPanel actions = new JPanel(new GridLayout(0, 1, 0, GAP / 2));
+        actions.setOpaque(false);
+        actions.setBorder(BorderFactory.createEmptyBorder(GAP, 0, 0, 0));
+        final JButton create = new SecondaryButton(CREATE_LABEL);
         create.addActionListener(event -> showCreateDialog.run());
-        final JButton join = new JButton("Join calendar");
+        final JButton join = new SecondaryButton(JOIN_LABEL);
         join.addActionListener(event -> showJoinDialog.run());
         actions.add(create);
         actions.add(join);
@@ -76,8 +97,7 @@ public final class CalendarSidebar extends JPanel {
     }
 
     private void addCalendarButton(String name, boolean active, Runnable openCalendar) {
-        final JToggleButton button = new JToggleButton(name, active);
-        button.setHorizontalAlignment(SwingConstants.LEADING);
+        final JToggleButton button = new NavButton(name, active);
         button.addActionListener(event -> {
             button.setSelected(active);
             openCalendar.run();
