@@ -1,10 +1,6 @@
 package view;
 
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Point;
+import java.awt.*;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.time.Clock;
@@ -29,7 +25,6 @@ import javax.swing.JPanel;
 import javax.swing.JDialog;
 import javax.swing.JTextField;
 import javax.swing.JTextArea;
-import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingConstants;
@@ -73,8 +68,6 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final DefaultListModel<String> memberListModel = new DefaultListModel<>();
     private final JButton logOutButton = new SecondaryButton(CalendarViewModel.LOGOUT_LABEL);
     private final JButton leaveCalendarButton = new SecondaryButton(CalendarViewModel.LEAVE_CALENDAR_LABEL);
-    private final JButton logOutButton = new JButton(CalendarViewModel.LOGOUT_LABEL);
-    private final JButton leaveCalendarButton = new JButton("Leave calendar");
     private final JButton addEventButton = new JButton("Add Event");
     private AddEventController addEventController;
     private final JLabel statusLabel = new JLabel(" ");
@@ -215,10 +208,6 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
         panel.add(heading, BorderLayout.NORTH);
 
-        final JScrollPane scrollPane = new JScrollPane(new JList<>(memberListModel));
-        final JPanel panel = clearPanel(new BorderLayout(0, GAP / 2));
-
-        final JLabel heading = new JLabel(CalendarViewModel.MEMBERS_LABEL);
         heading.setFont(UiTheme.LABEL);
         heading.setForeground(UiTheme.TEXT);
         panel.add(heading, BorderLayout.NORTH);
@@ -237,8 +226,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
     private void showAddEventWindow() {
         final Window owner = SwingUtilities.getWindowAncestor(this);
-        final JDialog dialog = new JDialog(
-                owner, "Add Event", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        final JDialog dialog = new JDialog(owner, "Add Event", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
 
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
