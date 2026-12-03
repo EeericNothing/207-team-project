@@ -44,7 +44,6 @@ import interface_adapter.view_calendar.ViewCalendarController;
 import interface_adapter.view_calendar.ViewCalendarPresenter;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.PasswordHasher;
-import use_case.add_event.AddEventDataAccessInterface;
 import use_case.add_event.AddEventInputBoundary;
 import use_case.add_event.AddEventInteractor;
 import use_case.add_event.AddEventOutputBoundary;
@@ -273,7 +272,7 @@ public class AppBuilder {
 
         final AddEventInputBoundary addEventInteractor =
                 new AddEventInteractor(
-                        (AddEventDataAccessInterface) calendarDataAccess,
+                        calendarDataAccess,
                         currentUserDataAccess,
                         addEventPresenter
                 );
