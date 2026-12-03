@@ -13,8 +13,6 @@ import java.util.Objects;
 import java.time.LocalTime;
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.function.IntConsumer;
 
 import javax.swing.BorderFactory;
@@ -35,7 +33,6 @@ import javax.swing.SwingUtilities;
 
 import interface_adapter.view_calendar.CalendarState;
 import interface_adapter.view_calendar.CalendarViewModel;
-import view.components.PrimaryButton;
 import view.components.SecondaryButton;
 import view.components.UiTheme;
 import view.week_grid.EventSelectionListener;
@@ -290,11 +287,11 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                 final LocalDate endDateValue = endDate.getDate();
 
                 final LocalTime startTimeValue = LocalTime.parse(
-                        (String) startTime.getSelectedItem(),
+                        (String) Objects.requireNonNull(startTime.getSelectedItem()),
                         java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
 
                 final LocalTime endTimeValue = LocalTime.parse(
-                        (String) endTime.getSelectedItem(),
+                        (String) Objects.requireNonNull(endTime.getSelectedItem()),
                         java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
 
                 final LocalDateTime start =
@@ -444,10 +441,20 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         }
 
         private LocalDate getDate() {
+            Integer selectedYear = (Integer) year.getSelectedItem();
+            Integer selectedMonth = (Integer) month.getSelectedItem();
+            Integer selectedDay = (Integer) day.getSelectedItem();
+
+            if (selectedYear == null
+                    || selectedMonth == null
+                    || selectedDay == null) {
+                throw new IllegalStateException("Please select a complete date.");
+            }
+
             return LocalDate.of(
-                    (Integer) year.getSelectedItem(),
-                    (Integer) month.getSelectedItem(),
-                    (Integer) day.getSelectedItem());
+                    selectedYear,
+                    selectedMonth,
+                    selectedDay);
         }
     }
 
