@@ -10,13 +10,17 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.IntConsumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
@@ -59,9 +63,18 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final JLabel weekLabel = new JLabel(" ", SwingConstants.CENTER);
     private final DefaultListModel<String> memberListModel = new DefaultListModel<>();
     private final JButton logOutButton = new SecondaryButton(CalendarViewModel.LOGOUT_LABEL);
+    private final JButton leaveCalendarButton = new SecondaryButton(CalendarViewModel.LEAVE_CALENDAR_LABEL);
     private final JLabel statusLabel = new JLabel(" ");
     private final WeekGridPanel weekGrid;
     private final JScrollPane gridScrollPane;
+    private final CalendarSidebar sidebar;
+
+    private Map<Integer, String> sharedCalendars = Map.of();
+    private Runnable openPersonalCalendar = () -> { };
+    private IntConsumer openSharedCalendar = id -> { };
+    private Runnable showCreateDialog = () -> { };
+    private Runnable showJoinDialog = () -> { };
+    private IntConsumer leaveCalendar;
 
     private WeekWindow week;
     private Integer shownCalendarId;
@@ -95,6 +108,11 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         // visible grid has to be repainted as it scrolls rather than shifted in place.
         gridScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         weekLabel.setText(week.getLabel());
+        sidebar = new CalendarSidebar(
+                () -> openPersonalCalendar.run(),
+                id -> openSharedCalendar.accept(id),
+                () -> showCreateDialog.run(),
+                () -> showJoinDialog.run());
 
         calendarNameLabel.setFont(UiTheme.HEADING);
         calendarNameLabel.setForeground(UiTheme.TEXT);
@@ -107,6 +125,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         setBackground(UiTheme.BACKGROUND);
         setBorder(BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING));
         add(buildTop(), BorderLayout.NORTH);
+        add(sidebar, BorderLayout.WEST);
         add(framed(gridScrollPane), BorderLayout.CENTER);
         add(buildMembers(), BorderLayout.EAST);
         add(buildStatusBar(), BorderLayout.SOUTH);
@@ -142,10 +161,13 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private JPanel buildTop() {
         final JPanel header = clearPanel(new BorderLayout(PADDING, PADDING));
         header.add(calendarNameLabel, BorderLayout.CENTER);
-        final JPanel idAndLogOut = clearPanel(new BorderLayout(PADDING, PADDING));
-        idAndLogOut.add(calendarIdLabel, BorderLayout.CENTER);
-        idAndLogOut.add(logOutButton, BorderLayout.EAST);
-        header.add(idAndLogOut, BorderLayout.EAST);
+        final JPanel headerActions = clearPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
+        leaveCalendarButton.setVisible(false);
+        leaveCalendarButton.addActionListener(event -> confirmLeaveCalendar());
+        headerActions.add(calendarIdLabel);
+        headerActions.add(leaveCalendarButton);
+        headerActions.add(logOutButton);
+        header.add(headerActions, BorderLayout.EAST);
 
         final JButton previous = new SecondaryButton(CalendarViewModel.PREVIOUS_WEEK_LABEL);
         previous.addActionListener(event -> showPreviousWeek());
@@ -232,9 +254,77 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         weekGrid.addEventSelectionListener(listener);
     }
 
+    /**
+     * Sets the action to call after the user confirms leaving a shared calendar.
+     *
+     * @param action receives the ID of the calendar the user chose to leave
+     */
+    public void setLeaveCalendarAction(IntConsumer action) {
+        leaveCalendar = action;
+    }
+
+    private void confirmLeaveCalendar() {
+        final CalendarState state = calendarViewModel.getState();
+        final int calendarId = state.getCalendarId();
+        final Object[] options = {"Cancel", "Leave"};
+        final int choice = JOptionPane.showOptionDialog(this,
+                new Object[]{"Leave " + state.getCalendarName() + "?",
+                    "You’ll also leave its events.",
+                    "If you’re the last member, the calendar will be deleted."},
+                "Leave calendar", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, options, options[0]);
+        if (choice == 1) {
+            if (leaveCalendar == null) {
+                JOptionPane.showMessageDialog(this, "Leaving a calendar is not available yet.",
+                        "Leave calendar", JOptionPane.INFORMATION_MESSAGE);
+            }
+            else {
+                leaveCalendar.accept(calendarId);
+            }
+        }
+    }
+
+    /**
+     * Connects sidebar actions to the application's navigation and dialogs.
+     *
+     * @param openPersonal opens the personal calendar
+     * @param openShared opens the selected shared calendar by ID
+     * @param showCreate opens the create calendar dialog
+     * @param showJoin opens the join calendar dialog
+     */
+    public void setSidebarActions(Runnable openPersonal, IntConsumer openShared,
+                                  Runnable showCreate, Runnable showJoin) {
+        openPersonalCalendar = openPersonal;
+        openSharedCalendar = openShared;
+        showCreateDialog = showCreate;
+        showJoinDialog = showJoin;
+    }
+
+    /**
+     * Updates the shared calendars available in the sidebar.
+     *
+     * @param calendars calendar IDs and names in display order
+     */
+    public void setSharedCalendars(Map<Integer, String> calendars) {
+        sharedCalendars = new LinkedHashMap<>(calendars);
+        refreshSidebar(calendarViewModel.getState());
+    }
+
+    private void refreshSidebar(CalendarState state) {
+        if (state.getCalendarName().isEmpty()) {
+            sidebar.showCalendars(sharedCalendars, null);
+        }
+        else {
+            final Map<Integer, String> calendars = new LinkedHashMap<>(sharedCalendars);
+            calendars.putIfAbsent(state.getCalendarId(), state.getCalendarName());
+            sidebar.showCalendars(calendars, state.getCalendarId());
+        }
+    }
+
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
         final CalendarState state = calendarViewModel.getState();
+        refreshSidebar(state);
 
         if (!Objects.equals(shownCalendarId, state.getCalendarId())) {
             shownCalendarId = state.getCalendarId();
@@ -246,6 +336,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         weekLabel.setText(week.getLabel());
 
         calendarNameLabel.setText(state.getCalendarName());
+        leaveCalendarButton.setVisible(!state.getCalendarName().isEmpty());
         calendarIdLabel.setText(state.getCalendarName().isEmpty() ? " "
                 : CalendarViewModel.CALENDAR_ID_LABEL + state.getCalendarId());
 

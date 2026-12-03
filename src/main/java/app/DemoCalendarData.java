@@ -94,7 +94,7 @@ final class DemoCalendarData {
     }
 
     private static Event event(int id, String name, User author, LocalDateTime start, LocalDateTime end) {
-        return new Event(id, name, "", new TimeSlot(start, end), author);
+        return new Event(id, name, "", new TimeSlot(start, end), author.getId());
     }
 
     private static LocalDateTime at(LocalDate day, int hour, int minute) {

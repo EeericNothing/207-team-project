@@ -1,10 +1,11 @@
 package entity;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
 public class Event {
+    public static final int UNSAVED_ID = 0;
+
     private final int id;
     private String eventName;
     private String eventDescription;
@@ -12,15 +13,25 @@ public class Event {
     private final int authorID;
     private final Set<Integer> attendeeIDs;
 
+    /**
+     * Creates a new event whose only attendee is its author.
+     *
+     * @param id               the identifier, or {@link #UNSAVED_ID}
+     * @param eventName        the name
+     * @param eventDescription the description, which may be empty
+     * @param time             when it takes place
+     * @param authorID         ID of the user who is creating it
+     */
+
     public Event(int id, String eventName, String eventDescription, TimeSlot time,
-                 User author) {
+                 int authorID) {
         this.id = id;
         this.eventName = eventName;
         this.eventDescription = eventDescription;
         this.time = time;
-        this.authorID = author.getId();
-        this.attendeeIDs = new HashSet<Integer>();
-        this.attendeeIDs.add(author.getId());
+        this.authorID = authorID;
+        this.attendeeIDs = new HashSet<>();
+        this.attendeeIDs.add(authorID);
     }
 
     public int getId() {
@@ -41,6 +52,10 @@ public class Event {
 
     public boolean isAuthor(User author) {
         return authorID == author.getId();
+    }
+
+    public int getAuthorId() {
+        return authorID;
     }
 
     public Set<Integer> getAttendeeIDs() {
