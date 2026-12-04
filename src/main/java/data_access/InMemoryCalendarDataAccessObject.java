@@ -35,7 +35,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
 
     /** {@inheritDoc} */
     @Override
-    public synchronized int createWithFirstMember(String name, String passwordHash, int creatorId) {
+    public int createWithFirstMember(String name, String passwordHash, int creatorId) {
         while (calendars.containsKey(nextId)) {
             nextId++;
         }
@@ -47,7 +47,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
 
     /** {@inheritDoc} */
     @Override
-    public synchronized boolean joinIfCredentialsMatch(int calendarId, String passwordHash, int userId) {
+    public boolean joinIfCredentialsMatch(int calendarId, String passwordHash, int userId) {
         final SharedCalendar calendar = calendars.get(calendarId);
         if (calendar == null || passwordHash == null
                 || !Objects.equals(passwordHash, calendar.getCalendarPassword())) {
@@ -63,7 +63,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
      * @param userId the member's ID
      * @return the calendar names keyed by ID
      */
-    public synchronized Map<Integer, String> getCalendarsForMember(int userId) {
+    public Map<Integer, String> getCalendarsForMember(int userId) {
         final Map<Integer, String> memberships = new LinkedHashMap<>();
         calendars.keySet().stream().sorted().forEach(calendarId -> {
             final SharedCalendar calendar = calendars.get(calendarId);
@@ -80,7 +80,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
      * @param calendarId the ID assigned when the calendar was saved
      * @return the copied calendar, or an empty result if the ID is unknown
      */
-    public synchronized Optional<SharedCalendar> findById(int calendarId) {
+    public Optional<SharedCalendar> findById(int calendarId) {
         return Optional.ofNullable(getCalendar(calendarId))
                 .map(calendar -> new SharedCalendar(
                         calendar.getCalendarId(),
@@ -95,7 +95,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
      *
      * @param calendar the calendar to store
      */
-    public synchronized void saveCalendar(SharedCalendar calendar) {
+    public void saveCalendar(SharedCalendar calendar) {
         calendars.put(calendar.getCalendarId(), calendar);
     }
 
@@ -136,7 +136,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
     }
 
     @Override
-    public synchronized SharedCalendar getCalendar(int calendarId) {
+    public SharedCalendar getCalendar(int calendarId) {
         return calendars.get(calendarId);
     }
 
