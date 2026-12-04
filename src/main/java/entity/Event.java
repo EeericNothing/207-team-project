@@ -1,10 +1,11 @@
 package entity;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
 public class Event {
+    public static final int UNSAVED_ID = 0;
+
     private final int id;
     private String eventName;
     private String eventDescription;
@@ -12,15 +13,34 @@ public class Event {
     private final int authorID;
     private final Set<Integer> attendeeIDs;
 
+    /**
+     * Creates a new event whose only attendee is its author.
+     *
+     * @param id               the identifier, or {@link #UNSAVED_ID}
+     * @param eventName        the name
+     * @param eventDescription the description, which may be empty
+     * @param time             when it takes place
+     * @param authorID         ID ofthe User who is creating it
+     */
+
     public Event(int id, String eventName, String eventDescription, TimeSlot time,
-                 User author) {
+                 int authorID) {
+        this(id, eventName, eventDescription, time, authorID, Set.of(authorID));
+    }
+
+    private Event(int id, String eventName, String eventDescription, TimeSlot time,
+                  int authorID, Set<Integer> attendeeIDs) {
         this.id = id;
         this.eventName = eventName;
         this.eventDescription = eventDescription;
         this.time = time;
-        this.authorID = author.getId();
-        this.attendeeIDs = new HashSet<Integer>();
-        this.attendeeIDs.add(author.getId());
+        this.authorID = authorID;
+        this.attendeeIDs = new HashSet<>(attendeeIDs);
+    }
+
+    /** Returns a copy of this event with the identifier assigned by storage. */
+    public Event withId(int assignedId) {
+        return new Event(assignedId, eventName, eventDescription, time, authorID, attendeeIDs);
     }
 
     public int getId() {
@@ -37,6 +57,10 @@ public class Event {
 
     public TimeSlot getTime() {
         return time;
+    }
+
+    public int getAuthorID() {
+        return authorID;
     }
 
     public boolean isAuthor(User author) {

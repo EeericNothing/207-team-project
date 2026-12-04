@@ -23,6 +23,7 @@ import data_access.SupabaseUserDataAccessObject;
 import entity.CommonUserFactory;
 import entity.User;
 import entity.UserFactory;
+import interface_adapter.ApplicationName;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.create_calendar.CreateCalendarController;
 import interface_adapter.create_calendar.CreateCalendarPresenter;
@@ -31,6 +32,8 @@ import interface_adapter.create_calendar.CreateCalendarViewModel;
 import interface_adapter.join_calendar.JoinCalendarController;
 import interface_adapter.join_calendar.JoinCalendarPresenter;
 import interface_adapter.join_calendar.JoinCalendarViewModel;
+import interface_adapter.event.AddEventController;
+import interface_adapter.event.AddEventPresenter;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
@@ -46,6 +49,9 @@ import interface_adapter.view_calendar.ViewCalendarController;
 import interface_adapter.view_calendar.ViewCalendarPresenter;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.PasswordHasher;
+import use_case.add_event.AddEventInputBoundary;
+import use_case.add_event.AddEventInteractor;
+import use_case.add_event.AddEventOutputBoundary;
 import use_case.create_calendar.CreateCalendarInteractor;
 import use_case.join_calendar.JoinCalendarInteractor;
 import use_case.login.LoginUserDataAccessInterface;
@@ -82,9 +88,9 @@ import view.ViewManager;
  */
 public class AppBuilder {
 
-    private static final String TITLE = "Group Calendar";
-    private static final int WIDTH = 900;
-    private static final int HEIGHT = 600;
+    private static final String TITLE = ApplicationName.NAME;
+    private static final int WIDTH = 1240;
+    private static final int HEIGHT = 780;
 
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel cardPanel = new JPanel(cardLayout);
@@ -209,9 +215,12 @@ public class AppBuilder {
      * @return this builder
      */
     public AppBuilder addLoginUseCase() {
-        final LoginOutputBoundary loginPresenter = new OpenCalendarAfterLogin(
-                new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel, signupViewModel.getViewName()),
-                viewCalendarController, DemoCalendarData.CALENDAR_ID);
+        final LoginOutputBoundary loginPresenter = new AdmitToDemoCalendar(
+                new OpenCalendarAfterLogin(
+                        new LoginPresenter(loginViewModel, loggedInViewModel, viewManagerModel,
+                                signupViewModel.getViewName()),
+                        viewCalendarController, DemoCalendarData.CALENDAR_ID),
+                calendarDataAccess, currentUserDataAccess);
         final LoginInputBoundary loginInteractor =
                 new LoginInteractor(loginDataAccess, loginPresenter, passwordHasher);
         loginView.setLoginController(new LoginController(loginInteractor));
@@ -266,6 +275,24 @@ public class AppBuilder {
         calendarView.setSidebarActions(this::showPersonalCalendar, viewCalendarController::execute,
                 this::showCreateCalendarDialog, () -> showJoinCalendarDialog(joinDialog));
         calendarViewModel.addPropertyChangeListener(event -> refreshCalendarSidebar());
+        return this;
+    }
+
+    public AppBuilder addAddEventUseCase() {
+        final AddEventOutputBoundary addEventPresenter =
+                new AddEventPresenter(calendarViewModel, viewCalendarController);
+
+        final AddEventInputBoundary addEventInteractor =
+                new AddEventInteractor(
+                        calendarDataAccess,
+                        currentUserDataAccess,
+                        addEventPresenter
+                );
+
+        calendarView.setAddEventController(
+                new AddEventController(addEventInteractor)
+        );
+
         return this;
     }
 

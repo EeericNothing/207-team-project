@@ -30,6 +30,7 @@ public final class Main {
                     .addCalendarView()
                     .addSignupUseCase()
                     .addViewCalendarUseCase()
+                    .addAddEventUseCase()
                     .addLoginUseCase()
                     .addLogoutUseCase()
                     .build();

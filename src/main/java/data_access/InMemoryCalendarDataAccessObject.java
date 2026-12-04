@@ -13,6 +13,8 @@ import entity.Event;
 import entity.SharedCalendar;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
+import use_case.add_event.AddEventDataAccessInterface;
+import use_case.DataAccessException;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
 /**
@@ -23,12 +25,13 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
  * be interchangeable: an interactor cannot tell which one it was given.</p>
  */
 public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface,
-        CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface {
+        CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface, AddEventDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
     private final Map<Integer, Event> events = new HashMap<>();
     private final Map<Integer, String> usernames = new HashMap<>();
     private int nextId = 1;
+    private int nextEventId = 1;
 
     /** {@inheritDoc} */
     @Override
@@ -103,6 +106,23 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
      */
     public void saveEvent(Event event) {
         events.put(event.getId(), event);
+        nextEventId = Math.max(nextEventId, event.getId() + 1);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Event save(Event event, int calendarId) {
+        final SharedCalendar calendar = calendars.get(calendarId);
+        if (calendar == null) {
+            throw new DataAccessException("The selected calendar does not exist.");
+        }
+        while (events.containsKey(nextEventId)) {
+            nextEventId++;
+        }
+        final Event savedEvent = event.withId(nextEventId++);
+        events.put(savedEvent.getId(), savedEvent);
+        calendar.addEvent(savedEvent.getId());
+        return savedEvent;
     }
 
     /**

@@ -19,19 +19,21 @@ class EventTest {
 
     private final CommonUserFactory users = new CommonUserFactory();
     private final User author = users.createStored(1, "alice", "alice@example.com", "pw");
+    private final int authorID = 1;
     private final User bob = users.createStored(2, "bob", "bob@example.com", "pw");
+    private final int userID = 2;
     private final TimeSlot slot = new TimeSlot(START, START.plusHours(1));
 
     @Test
     void getTimeReturnsTheTimeItWasCreatedWith() {
-        final Event event = new Event(1, "Standup", "Daily", slot, author);
+        final Event event = new Event(1, "Standup", "Daily", slot, authorID);
 
         assertSame(slot, event.getTime());
     }
 
     @Test
     void theAuthorAttendsFromTheStart() {
-        final Event event = new Event(1, "Standup", "", slot, author);
+        final Event event = new Event(1, "Standup", "", slot, authorID);
 
         assertTrue(event.isAuthor(author));
         assertFalse(event.isAuthor(bob));
@@ -41,7 +43,7 @@ class EventTest {
 
     @Test
     void joiningAndLeavingChangesWhoIsAttending() {
-        final Event event = new Event(1, "Standup", "", slot, author);
+        final Event event = new Event(1, "Standup", "", slot, authorID);
 
         event.joinEvent(bob);
         assertTrue(event.isAttending(bob));
@@ -52,7 +54,7 @@ class EventTest {
 
     @Test
     void modifyEventReplacesNameDescriptionAndTime() {
-        final Event event = new Event(1, "Standup", "Daily", slot, author);
+        final Event event = new Event(1, "Standup", "Daily", slot, authorID);
         final TimeSlot later = new TimeSlot(START.plusDays(1), START.plusDays(1).plusHours(2));
 
         event.modifyEvent("Retro", "Weekly", later);
@@ -64,9 +66,9 @@ class EventTest {
 
     @Test
     void eventsAreEqualWhenTheirIdsMatch() {
-        final Event original = new Event(1, "Standup", "", slot, author);
-        final Event copyFromStorage = new Event(1, "Standup", "", slot, author);
-        final Event other = new Event(2, "Standup", "", slot, author);
+        final Event original = new Event(1, "Standup", "", slot, authorID);
+        final Event copyFromStorage = new Event(1, "Standup", "", slot, authorID);
+        final Event other = new Event(2, "Standup", "", slot, authorID);
 
         assertEquals(original, copyFromStorage);
         assertEquals(original.hashCode(), copyFromStorage.hashCode());
@@ -75,7 +77,7 @@ class EventTest {
 
     @Test
     void userIsAttendingWhenTheEventListsThem() {
-        final Event event = new Event(1, "Standup", "", slot, author);
+        final Event event = new Event(1, "Standup", "", slot, authorID);
 
         // User.attendingEvents is filled by whoever stores the user; here it holds this event.
         final User attendee = new User(1, "alice", "pw", "alice@example.com", new ArrayList<>(List.of(event)));

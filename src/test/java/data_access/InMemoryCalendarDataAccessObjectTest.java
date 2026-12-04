@@ -34,10 +34,28 @@ class InMemoryCalendarDataAccessObjectTest {
     @Test
     void getEventsLeavesOutUnknownIds() {
         final LocalDateTime start = LocalDateTime.of(2026, 11, 24, 10, 0);
-        final Event event = new Event(3, "Demo", "", new TimeSlot(start, start.plusHours(1)), author);
+        final Event event = new Event(3, "Demo", "",
+                new TimeSlot(start, start.plusHours(1)), author.getId());
         store.saveEvent(event);
 
         assertEquals(List.of(event), store.getEvents(List.of(3, 4)));
+    }
+
+    @Test
+    void savesNewEventAndAddsItsIdToTheCalendar() {
+        final SharedCalendar calendar = new SharedCalendar(5, "Team", "pw", Set.of(1), List.of());
+        store.saveCalendar(calendar);
+        final LocalDateTime start = LocalDateTime.of(2026, 12, 5, 10, 0);
+        final Event unsaved = new Event(Event.UNSAVED_ID, "Planning", "Details",
+                new TimeSlot(start, start.plusHours(1)), author.getId());
+
+        final Event saved = store.save(unsaved, 5);
+
+        assertEquals("Planning", saved.getEventName());
+        org.junit.jupiter.api.Assertions.assertTrue(saved.getId() > 0);
+        assertEquals(List.of(saved.getId()), calendar.getEventIDs());
+        assertEquals(List.of(saved), store.getEvents(calendar.getEventIDs()));
+        assertEquals(Set.of(1), saved.getAttendeeIDs());
     }
 
     @Test
