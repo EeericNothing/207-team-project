@@ -1,6 +1,7 @@
 package data_access;
 
 import java.io.IOException;
+import java.util.Collection;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -51,18 +52,67 @@ public class SupabaseClient {
      * @return the matching rows, which may be empty
      */
     public JSONArray selectWhereEquals(String table, String column, String value) {
+        return selectWhereEquals(table, column, value, "*");
+    }
+
+    /**
+     * Returns the chosen columns of the rows of a table whose column equals the given value.
+     *
+     * <p>Asking only for the columns that are needed keeps secrets such as password
+     * hashes out of reads that have no use for them. A column may also be a PostgREST
+     * embed such as {@code calendar_memberships(user_id)}, which brings in related rows.</p>
+     *
+     * @param table   the table to read
+     * @param column  the column to match on
+     * @param value   the value it must equal
+     * @param columns the PostgREST select list, for example {@code id,username}
+     * @return the matching rows, which may be empty
+     */
+    public JSONArray selectWhereEquals(String table, String column, String value, String columns) {
         final HttpUrl url = tableUrl(table)
                 .addQueryParameter(column, "eq." + value)
-                .addQueryParameter("select", "*")
+                .addQueryParameter("select", columns)
                 .build();
+        return readArray(getRequest(url));
+    }
 
-        final Request request = new Request.Builder()
+    /**
+     * Returns the chosen columns of the rows of a table whose column is one of the given values.
+     *
+     * <p>This is one request however many values there are, which is the point: a
+     * calendar's events or members are read in one round trip, not one per id.</p>
+     *
+     * @param table   the table to read
+     * @param column  the column to match on
+     * @param values  the values it may equal
+     * @param columns the PostgREST select list, for example {@code id,username}
+     * @return the matching rows, which may be empty
+     */
+    public JSONArray selectWhereIn(String table, String column, Collection<?> values, String columns) {
+        final StringBuilder list = new StringBuilder("in.(");
+        boolean first = true;
+        for (Object value : values) {
+            if (!first) {
+                list.append(',');
+            }
+            list.append(value);
+            first = false;
+        }
+        list.append(')');
+
+        final HttpUrl url = tableUrl(table)
+                .addQueryParameter(column, list.toString())
+                .addQueryParameter("select", columns)
+                .build();
+        return readArray(getRequest(url));
+    }
+
+    private Request getRequest(HttpUrl url) {
+        return new Request.Builder()
                 .url(url)
                 .get()
                 .header("apikey", apiKey)
                 .build();
-
-        return readArray(request);
     }
 
     /**
