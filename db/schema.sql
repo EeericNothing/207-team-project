@@ -70,6 +70,28 @@ create table if not exists public.events (
 
 create index if not exists events_calendar_id_idx on public.events (calendar_id);
 
+-- One row per person per event. Event carries a set of attendee identifiers and
+-- had nowhere to be stored; this is where it goes. The pair is the key, so
+-- joining an event twice is not something the program has to guard against.
+--
+-- The author is an attendee like any other. The entity puts them in the set when
+-- an event is first made, but from then on it is this table that says who is
+-- attending: an author who leaves their own event is not in here, while
+-- events.author_id still records who wrote it.
+--
+-- Attendance is incidental to a person, so deleting the account takes the rows
+-- with it. That is unlike calendar_memberships, which refuses: losing a calendar
+-- member silently would lose the calendar's history of who could see it.
+create table if not exists public.event_attendees (
+    event_id integer not null references public.events (id) on delete cascade,
+    user_id  bigint  not null references public.users (id)  on delete cascade,
+    primary key (event_id, user_id)
+);
+
+-- The key answers "who is at this event". This answers it the other way round,
+-- which is what a screen showing one person's events asks.
+create index if not exists event_attendees_user_id_idx on public.event_attendees (user_id);
+
 -- ---------------------------------------------------------------------------
 -- Access
 -- ---------------------------------------------------------------------------
@@ -82,11 +104,13 @@ alter table public.users                enable row level security;
 alter table public.shared_calendars     enable row level security;
 alter table public.calendar_memberships enable row level security;
 alter table public.events               enable row level security;
+alter table public.event_attendees      enable row level security;
 
 grant select, insert, update, delete on public.users                to anon, authenticated;
 grant select, insert, update, delete on public.shared_calendars     to anon, authenticated;
 grant select, insert, update, delete on public.calendar_memberships to anon, authenticated;
 grant select, insert, update, delete on public.events               to anon, authenticated;
+grant select, insert, update, delete on public.event_attendees      to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
 
 -- A policy for every operation the program performs. Leaving one out does not
@@ -110,6 +134,10 @@ create policy "read events"   on public.events for select using (true);
 create policy "add events"    on public.events for insert with check (true);
 create policy "modify events" on public.events for update using (true) with check (true);
 create policy "delete events" on public.events for delete using (true);
+
+create policy "read attendees"  on public.event_attendees for select using (true);
+create policy "join events"     on public.event_attendees for insert with check (true);
+create policy "leave events"    on public.event_attendees for delete using (true);
 
 -- ---------------------------------------------------------------------------
 -- Creating a calendar
@@ -143,5 +171,43 @@ end;
 $$;
 
 grant execute on function public.create_shared_calendar(text, text, bigint) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Changing who is attending
+-- ---------------------------------------------------------------------------
+
+-- The join-event and leave-event use cases both hand storage a whole Event and
+-- expect the attendees it carries to become what is stored. That is a removal
+-- and an addition, and two statements from the program cannot promise that both
+-- happen: a join that failed halfway would leave an event with attendees nobody
+-- chose. The body of a function is one transaction, so this is the one call.
+--
+-- It is told the set, not the change, which also makes it safe to repeat: the
+-- same list sent twice leaves the same rows.
+create or replace function public.set_event_attendees(
+    p_event_id integer,
+    p_user_ids bigint[])
+returns void
+language plpgsql
+as $$
+declare
+    ids bigint[] := coalesce(p_user_ids, '{}');
+begin
+    if not exists (select 1 from public.events where id = p_event_id) then
+        raise exception 'no event with id %', p_event_id;
+    end if;
+
+    -- An empty list empties the event: "<> all" of no rows is true.
+    delete from public.event_attendees
+    where event_id = p_event_id
+      and user_id <> all (ids);
+
+    insert into public.event_attendees (event_id, user_id)
+    select p_event_id, unnest(ids)
+    on conflict (event_id, user_id) do nothing;
+end;
+$$;
+
+grant execute on function public.set_event_attendees(integer, bigint[]) to anon, authenticated;
 
 commit;
