@@ -71,6 +71,16 @@ public class Event {
         return attendeeIDs;
     }
 
+    /**
+     * Replaces the attendee set with the identifiers returned by persistent storage.
+     *
+     * @param attendeeIds identifiers of the people attending
+     */
+    public void replaceAttendees(Set<Integer> attendeeIds) {
+        attendeeIDs.clear();
+        attendeeIDs.addAll(attendeeIds);
+    }
+
     public boolean isAttending(User user) {
         return attendeeIDs.contains(user.getId());
     }

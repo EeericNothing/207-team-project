@@ -3,7 +3,6 @@ package data_access;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
@@ -18,8 +17,6 @@ import org.junit.jupiter.api.Test;
 
 import entity.Event;
 import entity.SharedCalendar;
-import entity.TimeSlot;
-import use_case.DataAccessException;
 
 /** Checks the adapter that lets the view-calendar, add-event and sidebar code read Supabase rows. */
 class SupabaseCalendarViewDataAccessTest {
@@ -61,7 +58,7 @@ class SupabaseCalendarViewDataAccessTest {
         assertEquals("events", client.table);
         assertEquals("id", client.column);
         assertEquals(List.of(11, 12), List.copyOf(client.values));
-        assertEquals("id,name,description,starts_at,ends_at,author_id", client.columns);
+        assertEquals("id,name,description,starts_at,ends_at,author_id,event_attendees(user_id)", client.columns);
         assertEquals(1, client.calls);
         assertEquals(1, events.size());
         final Event event = events.get(0);
@@ -126,14 +123,15 @@ class SupabaseCalendarViewDataAccessTest {
     }
 
     @Test
-    void saveIsAStubThatThrowsWithoutCallingSupabase() {
-        final RecordingClient client = new RecordingClient(new JSONArray());
-        final Event unsaved = new Event(Event.UNSAVED_ID, "Demo", "Slides",
-                new TimeSlot(LocalDateTime.of(2026, 12, 4, 10, 0), LocalDateTime.of(2026, 12, 4, 11, 0)), 7);
-        final SupabaseCalendarDataAccessObject dao = dao(client);
+    void loadedEventsUseStoredAttendeesWhenPresent() {
+        final RecordingClient client = new RecordingClient(new JSONArray(
+                "[{id: 11, name: 'Lecture', description: '', starts_at: '2026-12-04T15:00:00+00:00',"
+                        + " ends_at: '2026-12-04T16:00:00+00:00', author_id: 7,"
+                        + " event_attendees: [{user_id: 9}]}]"));
 
-        assertThrows(DataAccessException.class, () -> dao.save(unsaved, 4));
-        assertEquals(0, client.calls);
+        final Event event = dao(client).getEvents(List.of(11)).get(0);
+
+        assertEquals(Set.of(9), event.getAttendeeIDs());
     }
 
     private static SupabaseCalendarDataAccessObject dao(SupabaseClient client) {
