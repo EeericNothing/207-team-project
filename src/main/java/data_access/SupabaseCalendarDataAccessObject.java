@@ -22,13 +22,14 @@ import entity.TimeSlot;
 import use_case.DataAccessException;
 import use_case.add_event.AddEventDataAccessInterface;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
+import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.view_calendar.MemberCalendarsDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
 /**
  * Keeps shared calendars and their events in the project's Supabase database.
  *
- * <p>It implements what the create-calendar, view-calendar and add-event use cases each
+ * <p>It implements what the create-calendar, join-calendar, view-calendar and add-event use cases each
  * declare, plus the sidebar's list of a member's calendars, so the app can swap it in for
  * the in-memory version directly. Only the viewing methods (and the sidebar's list) are
  * C5's work here; {@code createWithFirstMember} is the existing calendar-creation
@@ -47,7 +48,8 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
  * as its only attendee, which is what the {@link Event} constructor gives.</p>
  */
 public final class SupabaseCalendarDataAccessObject implements CreateCalendarDataAccessInterface,
-        ViewCalendarDataAccessInterface, AddEventDataAccessInterface, MemberCalendarsDataAccessInterface {
+        JoinCalendarDataAccessInterface, ViewCalendarDataAccessInterface,
+        AddEventDataAccessInterface, MemberCalendarsDataAccessInterface {
 
     private static final String CALENDARS = "shared_calendars";
     private static final String MEMBERSHIPS = "calendar_memberships";
@@ -115,6 +117,25 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
             throw new DataAccessException("Supabase did not return a valid created calendar ID.");
         }
         return (Integer) calendarId;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean joinIfCredentialsMatch(int calendarId, String passwordHash, int userId) {
+        if (userId <= 0) {
+            throw new DataAccessException("Joining a calendar requires a stored user ID.");
+        }
+
+        final JSONObject arguments = new JSONObject()
+                .put("p_calendar_id", calendarId)
+                .put("p_password", passwordHash)
+                .put("p_user_id", userId);
+        final JSONArray result = client.callFunction("join_shared_calendar", arguments);
+        final JSONObject row = result.optJSONObject(0);
+        if (result.length() != 1 || row == null || !(row.opt("joined") instanceof Boolean)) {
+            throw new DataAccessException("Supabase did not return a valid calendar join result.");
+        }
+        return row.getBoolean("joined");
     }
 
     /**
