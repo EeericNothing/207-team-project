@@ -171,8 +171,7 @@ public class AppBuilder {
             calendarDataAccess = supabaseCalendars;
             createCalendarDataAccess = supabaseCalendars;
             joinCalendarDataAccess = supabaseCalendars;
-            // Supabase event save is a stub until Shawn implements it, so adding an event
-            // here shows the interactor's normal could-not-save message.
+            // The same Supabase adapter stores and loads calendar events.
             addEventDataAccess = supabaseCalendars;
             memberCalendarsDataAccess = supabaseCalendars;
             demoCalendarStore = null;

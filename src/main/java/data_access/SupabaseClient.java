@@ -157,6 +157,63 @@ public class SupabaseClient {
         return readArray(request);
     }
 
+
+    /**
+     * Updates rows matching a column value.
+     *
+     * @param table table to update
+     * @param column filter column
+     * @param value filter value
+     * @param changes columns and values to update
+     */
+    public void updateWhereEquals(String table, String column, String value, JSONObject changes) {
+        final HttpUrl url = tableUrl(table).addQueryParameter(column, "eq." + value).build();
+        final Request request = new Request.Builder()
+                .url(url)
+                .patch(RequestBody.create(changes.toString(), JSON_TYPE))
+                .header("apikey", apiKey)
+                .header("Content-Type", "application/json")
+                .header("Prefer", "return=minimal")
+                .build();
+        send(request);
+    }
+
+    /**
+     * Deletes rows matching a column value.
+     *
+     * @param table table to delete from
+     * @param column filter column
+     * @param value filter value
+     */
+    public void deleteWhereEquals(String table, String column, String value) {
+        final HttpUrl url = tableUrl(table).addQueryParameter(column, "eq." + value).build();
+        final Request request = new Request.Builder()
+                .url(url)
+                .delete()
+                .header("apikey", apiKey)
+                .header("Prefer", "return=minimal")
+                .build();
+        send(request);
+    }
+
+    /**
+     * Calls a database function whose result is intentionally ignored (for example,
+     * a function declared RETURNS void).
+     *
+     * @param function function name
+     * @param arguments named function arguments
+     */
+    public void callFunctionNoContent(String function, JSONObject arguments) {
+        final Request request = new Request.Builder()
+                .url(restUrl().addPathSegment("rpc").addPathSegment(function).build())
+                .post(RequestBody.create(arguments.toString(), JSON_TYPE))
+                .header("apikey", apiKey)
+                .header("Content-Type", "application/json")
+                .header("Prefer", "return=minimal")
+                .build();
+        send(request);
+    }
+
     private HttpUrl.Builder tableUrl(String table) {
         return restUrl().addPathSegment(table);
     }
