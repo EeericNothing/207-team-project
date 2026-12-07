@@ -7,6 +7,8 @@ import entity.CommonUserFactory;
 import entity.User;
 import entity.UserFactory;
 import use_case.CurrentUserDataAccessInterface;
+import use_case.DataAccessException;
+import use_case.UserDirectory;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.logout.LogoutUserDataAccessInterface;
 import use_case.signup.SignupUserDataAccessInterface;
@@ -22,7 +24,8 @@ import use_case.signup.SignupUserDataAccessInterface;
  * of the program, not to the stored data.</p>
  */
 public class SupabaseUserDataAccessObject implements SignupUserDataAccessInterface,
-        LoginUserDataAccessInterface, LogoutUserDataAccessInterface, CurrentUserDataAccessInterface {
+        LoginUserDataAccessInterface, LogoutUserDataAccessInterface,
+        CurrentUserDataAccessInterface, UserDirectory {
 
     private static final String TABLE = "users";
     private static final String ID = "id";
@@ -93,6 +96,17 @@ public class SupabaseUserDataAccessObject implements SignupUserDataAccessInterfa
             found = toUser(rows.getJSONObject(0));
         }
         return found;
+    }
+
+    @Override
+    public User getById(int userId) {
+        try {
+            final JSONArray rows = client.selectWhereEquals(TABLE, ID, Integer.toString(userId));
+            return rows.isEmpty() ? null : toUser(rows.getJSONObject(0));
+        }
+        catch (RuntimeException exception) {
+            throw new DataAccessException("Account could not be retrieved.", exception);
+        }
     }
 
     @Override

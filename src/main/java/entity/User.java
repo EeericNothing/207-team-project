@@ -1,6 +1,7 @@
 package entity;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class User {
     private final int id;
@@ -16,21 +17,47 @@ public class User {
         this.username = username;
         this.password = password;
         this.email = email;
-        this.attendingEvents = attendingEvents;
+        this.attendingEvents = attendingEvents == null ? new ArrayList<>() : new ArrayList<>(attendingEvents);
+        this.availability = new ArrayList<>();
+        this.calendars = new ArrayList<>();
     }
 
     public int getId() {
         return id;
     }
+
     public String getUsername() {
         return username;
     }
+
     public String getPassword() {
         return password;
     }
+
     public String getEmail() {
         return email;
     }
+
+    public ArrayList<Event> getAttendingEvents() {
+        return new ArrayList<>(attendingEvents);
+    }
+
+    public ArrayList<TimeSlot> getAvailability() {
+        return new ArrayList<>(availability);
+    }
+
+    public void setAvailability(List<TimeSlot> slots) {
+        availability = new ArrayList<>(slots);
+    }
+
+    public ArrayList<SharedCalendar> getCalendars() {
+        return new ArrayList<>(calendars);
+    }
+
+    public void setCalendars(List<SharedCalendar> joinedCalendars) {
+        calendars = new ArrayList<>(joinedCalendars);
+    }
+
     public Boolean isAttendingEvents(Event event) {
         for (Event e : attendingEvents) {
             if (e.equals(event)) {

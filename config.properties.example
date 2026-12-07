@@ -12,3 +12,8 @@
 
 supabase.url=https://YOUR-PROJECT-REF.supabase.co
 supabase.key=YOUR-PUBLISHABLE-KEY
+
+# UC16: Resend API key and a sender address verified in your Resend account.
+# Without these, notifications fail explicitly and are recorded in data/notification-failures.jsonl.
+email.resend.key=
+email.from=

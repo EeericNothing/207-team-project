@@ -21,7 +21,7 @@ Calender and Scheduling App:
 - Rocky Shi
 - Shawn Yu
 - Berk Akbay
-- Ishaan Kellar
+- Ishaan Kelkar
 ---
 ## Project Description
 ### Domain
@@ -538,7 +538,11 @@ You need Java 11 or newer and Maven.
 1. Copy `config.properties.example` to `config.properties` and fill in the two
    Supabase values. Ask the team for them; they are not in the repository.
    Without this file the program still runs, but accounts last only as long as
-   the program does.
+   the program does. For Use Case 16 email notifications, optionally also set
+   `email.resend.key` and `email.from` (otherwise failed sends are logged to
+   `data/notification-failures.jsonl`). For Supabase-backed availability
+   persistence (Use Cases 4 and 15), apply `db/availability.sql` once in the
+   Supabase SQL Editor.
 2. Build and start it:
 
        mvn clean package

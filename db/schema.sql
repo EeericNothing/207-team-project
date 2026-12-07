@@ -250,4 +250,14 @@ $$;
 revoke execute on function public.join_shared_calendar(integer, text, bigint) from public;
 grant execute on function public.join_shared_calendar(integer, text, bigint) to anon, authenticated;
 
+-- ---------------------------------------------------------------------------
+-- User availability (UC4 & UC15)
+-- ---------------------------------------------------------------------------
+
+alter table public.users
+    add column if not exists availability jsonb not null default '[]'::jsonb;
+
+drop policy if exists "update users" on public.users;
+create policy "update users" on public.users for update using (true) with check (true);
+
 commit;

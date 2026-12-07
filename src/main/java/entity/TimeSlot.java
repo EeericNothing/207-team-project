@@ -2,6 +2,7 @@ package entity;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 /**
  * A stretch of time with a start and an end.
@@ -35,5 +36,39 @@ public class TimeSlot {
 
     public Duration getDuration() {
         return Duration.between(start, end);
+    }
+
+    /**
+     * Checks whether this half-open interval overlaps another.
+     *
+     * @param other the other time slot
+     * @return true if the two intervals share any positive duration
+     */
+    public boolean overlaps(TimeSlot other) {
+        return start.isBefore(other.end) && other.start.isBefore(end);
+    }
+
+    /**
+     * Checks whether this interval completely covers another.
+     *
+     * @param other the other time slot
+     * @return true if this slot starts at or before and ends at or after {@code other}
+     */
+    public boolean contains(TimeSlot other) {
+        return !start.isAfter(other.start) && !end.isBefore(other.end);
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (!(other instanceof TimeSlot)) {
+            return false;
+        }
+        final TimeSlot slot = (TimeSlot) other;
+        return start.equals(slot.start) && end.equals(slot.end);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(start, end);
     }
 }

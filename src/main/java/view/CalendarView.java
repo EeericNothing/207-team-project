@@ -13,6 +13,8 @@ import java.util.Objects;
 import java.time.LocalTime;
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 import javax.swing.BorderFactory;
@@ -69,6 +71,8 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final DefaultListModel<String> memberListModel = new DefaultListModel<>();
     private final JButton logOutButton = new SecondaryButton(CalendarViewModel.LOGOUT_LABEL);
     private final JButton leaveCalendarButton = new SecondaryButton(CalendarViewModel.LEAVE_CALENDAR_LABEL);
+    private final JButton myAvailabilityButton = new SecondaryButton("My availability");
+    private final JButton filterAvailabilityButton = new SecondaryButton("Filter availability");
     private final JButton addEventButton = new SecondaryButton("Add Event");
     private AddEventController addEventController;
     private final JLabel statusLabel = new JLabel(" ");
@@ -81,6 +85,8 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private IntConsumer openSharedCalendar = id -> { };
     private Runnable showCreateDialog = () -> { };
     private Runnable showJoinDialog = () -> { };
+    private Consumer<LocalDate> openAvailability;
+    private BiConsumer<Integer, LocalDate> openFilterAvailability;
     private IntConsumer leaveCalendar;
 
     private WeekWindow week;
@@ -171,7 +177,23 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         final JPanel headerActions = clearPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
         leaveCalendarButton.setVisible(false);
         leaveCalendarButton.addActionListener(event -> confirmLeaveCalendar());
+        myAvailabilityButton.setVisible(false);
+        myAvailabilityButton.addActionListener(event -> {
+            if (openAvailability != null) {
+                openAvailability.accept(week.getStart());
+            }
+        });
+        filterAvailabilityButton.setVisible(false);
+        filterAvailabilityButton.addActionListener(event -> {
+            if (openFilterAvailability != null) {
+                final CalendarState state = calendarViewModel.getState();
+                final Integer activeId = state.getCalendarName().isEmpty() ? null : state.getCalendarId();
+                openFilterAvailability.accept(activeId, week.getStart());
+            }
+        });
         headerActions.add(calendarIdLabel);
+        headerActions.add(myAvailabilityButton);
+        headerActions.add(filterAvailabilityButton);
         headerActions.add(leaveCalendarButton);
         headerActions.add(logOutButton);
         header.add(headerActions, BorderLayout.EAST);
@@ -530,6 +552,26 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
     public void setAddEventController(AddEventController controller) {
         this.addEventController = controller;
+    }
+
+    /**
+     * Connects the My availability button (UC4) to open the availability editor for the shown week.
+     *
+     * @param action receives the Monday starting the currently displayed week
+     */
+    public void setAvailabilityAction(Consumer<LocalDate> action) {
+        openAvailability = action;
+        myAvailabilityButton.setVisible(action != null);
+    }
+
+    /**
+     * Connects the Filter availability button (UC15) to open the member availability heatmap.
+     *
+     * @param action receives the active shared calendar ID (or null) and the Monday starting the shown week
+     */
+    public void setFilterAvailabilityAction(BiConsumer<Integer, LocalDate> action) {
+        openFilterAvailability = action;
+        filterAvailabilityButton.setVisible(action != null);
     }
 
     /**

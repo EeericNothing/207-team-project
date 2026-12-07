@@ -31,6 +31,9 @@ public final class Main {
                     .addSignupUseCase()
                     .addViewCalendarUseCase()
                     .addAddEventUseCase()
+                    .addAvailabilityUseCase()
+                    .addFilterAvailabilityUseCase()
+                    .addEventNotificationUseCase()
                     .addLoginUseCase()
                     .addLogoutUseCase()
                     .build();

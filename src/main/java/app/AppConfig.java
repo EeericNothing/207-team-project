@@ -20,9 +20,13 @@ public final class AppConfig {
     private static final Path CONFIG_FILE = Paths.get("config.properties");
     private static final String URL_KEY = "supabase.url";
     private static final String API_KEY = "supabase.key";
+    private static final String EMAIL_API_KEY = "email.resend.key";
+    private static final String EMAIL_FROM_KEY = "email.from";
 
     private final String supabaseUrl;
     private final String supabaseKey;
+    private String emailApiKey;
+    private String emailFrom;
 
     private AppConfig(String supabaseUrl, String supabaseKey) {
         this.supabaseUrl = supabaseUrl;
@@ -41,6 +45,8 @@ public final class AppConfig {
             try (InputStream input = new FileInputStream(CONFIG_FILE.toFile())) {
                 properties.load(input);
                 config = new AppConfig(properties.getProperty(URL_KEY), properties.getProperty(API_KEY));
+                config.emailApiKey = properties.getProperty(EMAIL_API_KEY);
+                config.emailFrom = properties.getProperty(EMAIL_FROM_KEY);
             }
             catch (IOException exception) {
                 throw new IllegalStateException("config.properties exists but could not be read.", exception);
@@ -64,6 +70,14 @@ public final class AppConfig {
 
     public String getSupabaseKey() {
         return supabaseKey;
+    }
+
+    public String getEmailApiKey() {
+        return emailApiKey;
+    }
+
+    public String getEmailFrom() {
+        return emailFrom;
     }
 
     private static boolean isFilledIn(String value) {

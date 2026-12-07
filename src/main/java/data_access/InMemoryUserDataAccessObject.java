@@ -7,6 +7,7 @@ import entity.CommonUserFactory;
 import entity.User;
 import entity.UserFactory;
 import use_case.CurrentUserDataAccessInterface;
+import use_case.UserDirectory;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.logout.LogoutUserDataAccessInterface;
 import use_case.signup.SignupUserDataAccessInterface;
@@ -23,7 +24,8 @@ import use_case.signup.SignupUserDataAccessInterface;
  * against the real database.</p>
  */
 public class InMemoryUserDataAccessObject implements SignupUserDataAccessInterface,
-        LoginUserDataAccessInterface, LogoutUserDataAccessInterface, CurrentUserDataAccessInterface {
+        LoginUserDataAccessInterface, LogoutUserDataAccessInterface,
+        CurrentUserDataAccessInterface, UserDirectory {
 
     private static final int FIRST_ID = 1;
 
@@ -79,6 +81,16 @@ public class InMemoryUserDataAccessObject implements SignupUserDataAccessInterfa
     @Override
     public User get(String username) {
         return users.get(username);
+    }
+
+    @Override
+    public User getById(int userId) {
+        for (User user : users.values()) {
+            if (user.getId() == userId) {
+                return user;
+            }
+        }
+        return null;
     }
 
     @Override
