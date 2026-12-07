@@ -2,6 +2,7 @@ package data_access;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDateTime;
@@ -84,6 +85,40 @@ class SupabaseCalendarDataAccessObjectTest {
     }
 
     @Test
+    void getEventReturnsTheEventWithItsAttendeesForAKnownId() {
+        final RecordingClient client = new RecordingClient(new JSONArray());
+        client.selectResponse = new JSONArray().put(eventRow());
+        final SupabaseCalendarDataAccessObject calendars = new SupabaseCalendarDataAccessObject(
+                client, ZoneOffset.UTC);
+
+        final Event event = calendars.getEvent(81);
+
+        assertEquals(81, event.getId());
+        assertEquals("Review", event.getEventName());
+        assertEquals(7, event.getAuthorID());
+        assertEquals(Set.of(7, 9), event.getAttendeeIDs());
+        assertEquals(LocalDateTime.of(2026, 12, 8, 10, 0), event.getTime().getStart());
+    }
+
+    @Test
+    void getEventReturnsNullForAnUnknownId() {
+        final RecordingClient client = new RecordingClient(new JSONArray());
+        final SupabaseCalendarDataAccessObject calendars = new SupabaseCalendarDataAccessObject(
+                client, ZoneOffset.UTC);
+
+        assertNull(calendars.getEvent(404));
+    }
+
+    @Test
+    void getEventReportsAFailureToReachSupabase() {
+        final RecordingClient client = new RecordingClient(new JSONArray());
+        client.selectFailure = new DataAccessException("offline");
+        final SupabaseCalendarDataAccessObject calendars = new SupabaseCalendarDataAccessObject(client);
+
+        assertThrows(DataAccessException.class, () -> calendars.getEvent(81));
+    }
+
+    @Test
     void sendsCalendarAndCreatorInOneCallAndReturnsTheAssignedId() {
         final RecordingClient client = new RecordingClient(new JSONArray("[{calendar_id: 42}]"));
         final SupabaseCalendarDataAccessObject calendars = new SupabaseCalendarDataAccessObject(client);
@@ -116,6 +151,19 @@ class SupabaseCalendarDataAccessObjectTest {
         assertEquals(0, client.calls);
     }
 
+    private static JSONObject eventRow() {
+        return new JSONObject()
+                .put("id", 81)
+                .put("name", "Review")
+                .put("description", "Project review")
+                .put("starts_at", "2026-12-08T10:00:00Z")
+                .put("ends_at", "2026-12-08T11:00:00Z")
+                .put("author_id", 7)
+                .put("event_attendees", new JSONArray()
+                        .put(new JSONObject().put("user_id", 7))
+                        .put(new JSONObject().put("user_id", 9)));
+    }
+
     /** Records database calls and supplies responses without making network requests. */
     private static final class RecordingClient extends SupabaseClient {
         private final JSONArray response;
@@ -128,6 +176,7 @@ class SupabaseCalendarDataAccessObjectTest {
         private JSONObject noContentArguments;
         private int noContentCalls;
         private JSONArray selectResponse = new JSONArray();
+        private DataAccessException selectFailure;
 
         private RecordingClient(JSONArray response) {
             super("https://example.invalid", "test-key");
@@ -158,6 +207,9 @@ class SupabaseCalendarDataAccessObjectTest {
 
         @Override
         public JSONArray selectWhereEquals(String table, String column, String value, String columns) {
+            if (selectFailure != null) {
+                throw selectFailure;
+            }
             return selectResponse;
         }
     }

@@ -151,7 +151,7 @@ public class AppBuilder {
     private final AddEventDataAccessInterface addEventDataAccess;
     private final MemberCalendarsDataAccessInterface memberCalendarsDataAccess;
 
-    /** Where Event View reads from; null when Supabase is configured, until that adapter exists. */
+    /** Where Event View reads events, calendars and usernames from. */
     private final ViewEventDataAccessInterface viewEventDataAccess;
 
     /** The sample data, only when Supabase is not configured; null otherwise. */
@@ -186,7 +186,7 @@ public class AppBuilder {
             // The same Supabase adapter stores and loads calendar events.
             addEventDataAccess = supabaseCalendars;
             memberCalendarsDataAccess = supabaseCalendars;
-            viewEventDataAccess = null;
+            viewEventDataAccess = supabaseCalendars;
             demoCalendarStore = null;
         }
         else {
@@ -352,9 +352,6 @@ public class AppBuilder {
      * calendar that is found to be out of date reloads itself. The Calendar View use case has to
      * have been wired first.
      *
-     * <p>Without a data access for Event View (Supabase is configured and has no adapter for it
-     * yet) a click says so on the calendar instead of opening anything.</p>
-     *
      * @return this builder
      */
     public AppBuilder addViewEventUseCase() {
@@ -362,14 +359,6 @@ public class AppBuilder {
         new EventDialog(calendarView, viewEventViewModel);
         calendarView.setRefreshAction(
                 () -> viewCalendarController.execute(calendarViewModel.getState().getCalendarId()));
-
-        if (viewEventDataAccess == null) {
-            calendarView.addEventSelectionListener(eventId -> {
-                calendarViewModel.getState().setErrorMessage("Event details are not available yet.");
-                calendarViewModel.firePropertyChanged();
-            });
-            return this;
-        }
 
         final ViewEventOutputBoundary viewEventPresenter =
                 new ViewEventPresenter(viewEventViewModel, calendarViewModel);
