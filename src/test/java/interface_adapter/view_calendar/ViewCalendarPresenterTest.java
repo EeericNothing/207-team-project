@@ -1,6 +1,7 @@
 package interface_adapter.view_calendar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -121,6 +122,15 @@ class ViewCalendarPresenterTest {
         presenter.prepareSuccessView(outputWithOneEvent(MONDAY_9AM, MONDAY_9AM.plusHours(1)));
 
         assertNull(calendarViewModel.getState().getErrorMessage());
+    }
+
+    @Test
+    void successClearsARequestedRefresh() {
+        calendarViewModel.getState().setRefreshRequested(true);
+
+        presenter.prepareSuccessView(outputWithOneEvent(MONDAY_9AM, MONDAY_9AM.plusHours(1)));
+
+        assertFalse(calendarViewModel.getState().isRefreshRequested());
     }
 
     private CalendarEventItem firstItem() {
