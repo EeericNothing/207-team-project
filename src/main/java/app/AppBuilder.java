@@ -5,7 +5,6 @@ import java.awt.CardLayout;
 import java.awt.GridLayout;
 import java.util.Arrays;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +38,11 @@ import interface_adapter.join_calendar.JoinCalendarPresenter;
 import interface_adapter.join_calendar.JoinCalendarViewModel;
 import interface_adapter.event.AddEventController;
 import interface_adapter.event.AddEventPresenter;
+import interface_adapter.event.EventViewModel;
+import interface_adapter.event.JoinEventController;
+import interface_adapter.event.JoinEventPresenter;
+import interface_adapter.event.LeaveEventController;
+import interface_adapter.event.LeaveEventPresenter;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
@@ -64,9 +68,13 @@ import use_case.add_event.AddEventInteractor;
 import use_case.add_event.AddEventOutputBoundary;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.create_calendar.CreateCalendarInteractor;
+import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.join_event.JoinEventInteractor;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarInteractor;
 import use_case.login.LoginUserDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface;
+import use_case.leave_event.LeaveEventInteractor;
 import use_case.logout.LogoutUserDataAccessInterface;
 import use_case.login.LoginInputBoundary;
 import use_case.login.LoginInteractor;
@@ -154,12 +162,18 @@ public class AppBuilder {
     /** Where Event View reads events, calendars and usernames from. */
     private final ViewEventDataAccessInterface viewEventDataAccess;
 
+    /** Where Join Event and Leave Event read and change events. */
+    private final JoinEventDataAccessInterface joinEventDataAccess;
+    private final LeaveEventDataAccessInterface leaveEventDataAccess;
+
     /** The sample data, only when Supabase is not configured; null otherwise. */
     private final InMemoryCalendarDataAccessObject demoCalendarStore;
     private CalendarView calendarView;
     private CalendarViewModel calendarViewModel;
     private ViewCalendarController viewCalendarController;
     private ViewEventViewModel viewEventViewModel;
+    private ViewEventController viewEventController;
+    private EventDialog eventDialog;
 
     /**
      * Chooses where accounts are stored and prepares the window.
@@ -187,6 +201,8 @@ public class AppBuilder {
             addEventDataAccess = supabaseCalendars;
             memberCalendarsDataAccess = supabaseCalendars;
             viewEventDataAccess = supabaseCalendars;
+            joinEventDataAccess = supabaseCalendars;
+            leaveEventDataAccess = supabaseCalendars;
             demoCalendarStore = null;
         }
         else {
@@ -203,6 +219,8 @@ public class AppBuilder {
             addEventDataAccess = demo;
             memberCalendarsDataAccess = userId -> List.of();
             viewEventDataAccess = demo;
+            joinEventDataAccess = demo;
+            leaveEventDataAccess = demo;
             demoCalendarStore = demo;
         }
 
@@ -356,7 +374,7 @@ public class AppBuilder {
      */
     public AppBuilder addViewEventUseCase() {
         viewEventViewModel = new ViewEventViewModel();
-        new EventDialog(calendarView, viewEventViewModel);
+        eventDialog = new EventDialog(calendarView, viewEventViewModel);
         calendarView.setRefreshAction(
                 () -> viewCalendarController.execute(calendarViewModel.getState().getCalendarId()));
 
@@ -364,10 +382,49 @@ public class AppBuilder {
                 new ViewEventPresenter(viewEventViewModel, calendarViewModel);
         final ViewEventInputBoundary viewEventInteractor =
                 new ViewEventInteractor(viewEventDataAccess, currentUserDataAccess, viewEventPresenter);
-        final ViewEventController viewEventController = new ViewEventController(viewEventInteractor);
-        calendarView.addEventSelectionListener(eventId ->
-                viewEventController.execute(eventId, calendarViewModel.getState().getCalendarId()));
+        viewEventController = new ViewEventController(viewEventInteractor);
+        calendarView.addEventSelectionListener(this::openEvent);
         return this;
+    }
+
+    /**
+     * Wires the Join Event and Leave Event use cases to the one button in the event dialog. The
+     * button joins while the user is not attending and leaves while they are, and the dialog and
+     * calendar are brought up to date afterwards. The Event View use case has to have been wired
+     * first.
+     *
+     * @return this builder
+     */
+    public AppBuilder addJoinLeaveEventUseCases() {
+        final EventViewModel eventViewModel = new EventViewModel();
+
+        final JoinEventController joinEventController = new JoinEventController(
+                new JoinEventInteractor(joinEventDataAccess, currentUserDataAccess,
+                        new JoinEventPresenter(eventViewModel)));
+        final LeaveEventController leaveEventController = new LeaveEventController(
+                new LeaveEventInteractor(leaveEventDataAccess, currentUserDataAccess,
+                        new LeaveEventPresenter(eventViewModel)));
+        eventDialog.setJoinAction(joinEventController::execute);
+        eventDialog.setLeaveAction(leaveEventController::execute);
+
+        eventViewModel.addPropertyChangeListener(new RefreshEventDialogAfterAction(eventViewModel,
+                viewEventViewModel, eventDialog::close, this::openEvent, this::reloadCalendar));
+        return this;
+    }
+
+    private void openEvent(int eventId) {
+        viewEventController.execute(eventId, calendarViewModel.getState().getCalendarId());
+    }
+
+    /**
+     * Asks the calendar screen to reload itself, the same way an out-of-date event does. A message
+     * given here is shown again once the reload has finished.
+     */
+    private void reloadCalendar(String message) {
+        final CalendarState calendarState = calendarViewModel.getState();
+        calendarState.setErrorMessage(message);
+        calendarState.setRefreshRequested(true);
+        calendarViewModel.firePropertyChanged();
     }
 
     private void showPersonalCalendar() {

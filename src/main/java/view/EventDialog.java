@@ -29,6 +29,10 @@ import interface_adapter.view_event.ViewEventViewModel;
  *
  * <p>When the dialog closes, it marks the state closed without firing. Nobody has to hear about
  * that, and firing would only make this dialog react to its own closing.</p>
+ *
+ * <p>The state can also change while the dialog is already showing, for example after the user
+ * joins or leaves the event. Then the content is redrawn in place; a second window is never
+ * stacked on top of the first.</p>
  */
 public class EventDialog implements PropertyChangeListener {
 
@@ -38,6 +42,7 @@ public class EventDialog implements PropertyChangeListener {
     private final ViewEventViewModel viewModel;
     private final EventView eventView;
     private JDialog dialog;
+    private boolean showing;
 
     /**
      * Builds the dialog's content and starts listening to the view model.
@@ -54,18 +59,22 @@ public class EventDialog implements PropertyChangeListener {
     }
 
     /**
-     * Sets what happens when the user presses Join in the dialog.
+     * Sets what happens when the user presses the button in the dialog while not attending
+     * (the button says Join).
      *
-     * @param action receives the id of the event shown; until one is set Join is disabled
+     * @param action receives the id of the event shown; until one is set the button is disabled
+     *               while the user is not attending
      */
     public void setJoinAction(IntConsumer action) {
         eventView.setJoinAction(action);
     }
 
     /**
-     * Sets what happens when the user presses Leave in the dialog.
+     * Sets what happens when the user presses the button in the dialog while attending
+     * (the button says Leave).
      *
-     * @param action receives the id of the event shown; until one is set Leave is disabled
+     * @param action receives the id of the event shown; until one is set the button is disabled
+     *               while the user is attending
      */
     public void setLeaveAction(IntConsumer action) {
         eventView.setLeaveAction(action);
@@ -77,7 +86,15 @@ public class EventDialog implements PropertyChangeListener {
             // Drawn here as well as by the view's own listener, so the content is right
             // whatever order the two were registered in.
             eventView.refresh();
-            showModal();
+            if (!showing) {
+                showing = true;
+                try {
+                    showModal();
+                }
+                finally {
+                    showing = false;
+                }
+            }
         }
     }
 
@@ -115,7 +132,7 @@ public class EventDialog implements PropertyChangeListener {
      * Closes the dialog. The state is marked closed by the window closing, or here when there is
      * no window.
      */
-    void close() {
+    public void close() {
         viewModel.getState().setOpen(false);
         if (dialog != null) {
             dialog.dispose();

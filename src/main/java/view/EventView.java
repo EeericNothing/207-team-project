@@ -19,7 +19,6 @@ import javax.swing.JTextArea;
 import interface_adapter.view_event.ViewEventState;
 import interface_adapter.view_event.ViewEventViewModel;
 import view.components.Card;
-import view.components.PrimaryButton;
 import view.components.SecondaryButton;
 import view.components.UiTheme;
 
@@ -28,8 +27,11 @@ import view.components.UiTheme;
  *
  * <p>It only draws what the view model's state says and redraws when that state changes; it has
  * no rules of its own and never calls a use case. Joining and leaving are handed in by whoever
- * builds the screen, so this view does not know what they do. Until one is handed in, its button
- * is shown disabled rather than doing nothing when pressed.</p>
+ * builds the screen, so this view does not know what they do.</p>
+ *
+ * <p>One button does both: it says "Join" and joins while the user is not attending, and says
+ * "Leave" and leaves while they are. Until the action it would run is handed in, it is shown
+ * disabled rather than doing nothing when pressed.</p>
  *
  * <p>The window that shows this content is {@link EventDialog}. Keeping the two apart lets this
  * panel be built and checked without a display.</p>
@@ -50,8 +52,8 @@ public class EventView extends JPanel implements PropertyChangeListener {
     private final JTextArea descriptionArea = new JTextArea(DESCRIPTION_ROWS, DESCRIPTION_COLUMNS);
     private final JTextArea attendeesArea = new JTextArea();
     private final JLabel attendingLabel = new JLabel(" ");
-    private final JButton joinButton = new PrimaryButton(ViewEventViewModel.JOIN_LABEL);
-    private final JButton leaveButton = new SecondaryButton(ViewEventViewModel.LEAVE_LABEL);
+    private final JLabel errorLabel = new JLabel(" ");
+    private final JButton attendButton = new SecondaryButton(ViewEventViewModel.JOIN_LABEL);
     private final JButton closeButton = new SecondaryButton(ViewEventViewModel.CLOSE_LABEL);
 
     private IntConsumer joinAction;
@@ -72,8 +74,7 @@ public class EventView extends JPanel implements PropertyChangeListener {
         setBorder(BorderFactory.createEmptyBorder(UiTheme.GAP, UiTheme.GAP, UiTheme.GAP, UiTheme.GAP));
         add(buildCard(), BorderLayout.CENTER);
 
-        joinButton.addActionListener(event -> run(joinAction));
-        leaveButton.addActionListener(event -> run(leaveAction));
+        attendButton.addActionListener(event -> run(attendAction()));
         closeButton.addActionListener(event -> closeAction.run());
         refresh();
     }
@@ -85,6 +86,8 @@ public class EventView extends JPanel implements PropertyChangeListener {
         titleLabel.setForeground(UiTheme.TEXT);
         attendingLabel.setFont(UiTheme.SMALL_BOLD);
         attendingLabel.setForeground(UiTheme.TEXT);
+        errorLabel.setFont(UiTheme.SMALL);
+        errorLabel.setForeground(UiTheme.ERROR);
         readOnly(descriptionArea);
         readOnly(attendeesArea);
 
@@ -97,6 +100,7 @@ public class EventView extends JPanel implements PropertyChangeListener {
         card.add(section(ViewEventViewModel.AUTHOR_LABEL, authorLabel));
         card.add(section(ViewEventViewModel.DESCRIPTION_LABEL, framed(descriptionArea)));
         card.add(section(ViewEventViewModel.ATTENDEES_LABEL, attendeesArea));
+        card.add(left(errorLabel));
         card.add(Box.createVerticalStrut(UiTheme.GAP));
         card.add(buildButtons());
         return card;
@@ -105,8 +109,7 @@ public class EventView extends JPanel implements PropertyChangeListener {
     private JPanel buildButtons() {
         final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
         buttons.setOpaque(false);
-        buttons.add(leaveButton);
-        buttons.add(joinButton);
+        buttons.add(attendButton);
         buttons.add(closeButton);
         buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
         return buttons;
@@ -159,6 +162,13 @@ public class EventView extends JPanel implements PropertyChangeListener {
         return component;
     }
 
+    /**
+     * Returns what the attend button does right now: leave if the user is attending, join if not.
+     */
+    private IntConsumer attendAction() {
+        return viewModel.getState().isAttending() ? leaveAction : joinAction;
+    }
+
     private void run(IntConsumer action) {
         if (action != null) {
             action.accept(viewModel.getState().getEventId());
@@ -166,9 +176,10 @@ public class EventView extends JPanel implements PropertyChangeListener {
     }
 
     /**
-     * Sets what happens when the user presses Join.
+     * Sets what happens when the user presses the button while not attending (it says Join).
      *
-     * @param action receives the id of the event shown; null leaves Join disabled
+     * @param action receives the id of the event shown; null leaves the button disabled
+     *               while the user is not attending
      */
     public void setJoinAction(IntConsumer action) {
         joinAction = action;
@@ -176,9 +187,10 @@ public class EventView extends JPanel implements PropertyChangeListener {
     }
 
     /**
-     * Sets what happens when the user presses Leave.
+     * Sets what happens when the user presses the button while attending (it says Leave).
      *
-     * @param action receives the id of the event shown; null leaves Leave disabled
+     * @param action receives the id of the event shown; null leaves the button disabled
+     *               while the user is attending
      */
     public void setLeaveAction(IntConsumer action) {
         leaveAction = action;
@@ -207,11 +219,11 @@ public class EventView extends JPanel implements PropertyChangeListener {
         attendeesArea.setText(state.getAttendeesText());
         attendingLabel.setText(state.isAttending()
                 ? ViewEventViewModel.ATTENDING_TEXT : ViewEventViewModel.NOT_ATTENDING_TEXT);
+        errorLabel.setText(state.getErrorMessage().isEmpty() ? " " : state.getErrorMessage());
 
-        joinButton.setVisible(state.isJoinVisible());
-        leaveButton.setVisible(state.isLeaveVisible());
-        joinButton.setEnabled(joinAction != null);
-        leaveButton.setEnabled(leaveAction != null);
+        attendButton.setText(state.isAttending()
+                ? ViewEventViewModel.LEAVE_LABEL : ViewEventViewModel.JOIN_LABEL);
+        attendButton.setEnabled(attendAction() != null);
     }
 
     @Override
@@ -219,12 +231,8 @@ public class EventView extends JPanel implements PropertyChangeListener {
         refresh();
     }
 
-    void pressJoin() {
-        joinButton.doClick();
-    }
-
-    void pressLeave() {
-        leaveButton.doClick();
+    void pressAttend() {
+        attendButton.doClick();
     }
 
     void pressClose() {
@@ -259,19 +267,15 @@ public class EventView extends JPanel implements PropertyChangeListener {
         return attendingLabel.getText();
     }
 
-    boolean isJoinShown() {
-        return joinButton.isVisible();
+    String getErrorText() {
+        return errorLabel.getText();
     }
 
-    boolean isLeaveShown() {
-        return leaveButton.isVisible();
+    String getAttendButtonText() {
+        return attendButton.getText();
     }
 
-    boolean isJoinEnabled() {
-        return joinButton.isEnabled();
-    }
-
-    boolean isLeaveEnabled() {
-        return leaveButton.isEnabled();
+    boolean isAttendEnabled() {
+        return attendButton.isEnabled();
     }
 }

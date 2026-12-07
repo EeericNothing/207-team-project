@@ -15,6 +15,8 @@ import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.add_event.AddEventDataAccessInterface;
 import use_case.DataAccessException;
+import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_event.ViewEventDataAccessInterface;
 
@@ -27,7 +29,7 @@ import use_case.view_event.ViewEventDataAccessInterface;
  */
 public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface,
         CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface, AddEventDataAccessInterface,
-        ViewEventDataAccessInterface {
+        ViewEventDataAccessInterface, JoinEventDataAccessInterface, LeaveEventDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
     private final Map<Integer, Event> events = new HashMap<>();
@@ -145,6 +147,32 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
     @Override
     public Event getEvent(int eventId) {
         return events.get(eventId);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Event get(int eventId) {
+        return events.get(eventId);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void update(Event event) {
+        events.put(event.getId(), event);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The event also goes from every calendar that listed it, so no calendar is left pointing
+     * at an event that no longer exists.</p>
+     */
+    @Override
+    public void delete(int eventId) {
+        events.remove(eventId);
+        for (SharedCalendar calendar : calendars.values()) {
+            calendar.removeEvent(eventId);
+        }
     }
 
     @Override

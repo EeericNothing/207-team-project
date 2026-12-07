@@ -57,49 +57,106 @@ class EventViewTest {
     }
 
     @Test
-    void joinShowsOnlyWhenNotAttendingAndLeaveOnlyWhenAttending() {
+    void theOneButtonSaysJoinWhenNotAttendingAndLeaveWhenAttending() {
         open(100, "Standup", "", false);
-        assertTrue(view.isJoinShown());
-        assertFalse(view.isLeaveShown());
+        assertEquals("Join", view.getAttendButtonText());
 
         open(100, "Standup", "", true);
-        assertFalse(view.isJoinShown());
-        assertTrue(view.isLeaveShown());
+        assertEquals("Leave", view.getAttendButtonText());
+
+        open(100, "Standup", "", false);
+        assertEquals("Join", view.getAttendButtonText());
     }
 
     @Test
-    void joinAndLeaveAreDisabledUntilAnActionIsGiven() {
+    void theButtonIsDisabledUntilTheActionItWouldRunIsGiven() {
         open(100, "Standup", "", false);
-        assertFalse(view.isJoinEnabled());
-        assertFalse(view.isLeaveEnabled());
+        assertFalse(view.isAttendEnabled());
+
+        view.setLeaveAction(id -> { });
+        assertFalse(view.isAttendEnabled());
 
         view.setJoinAction(id -> { });
-        view.setLeaveAction(id -> { });
+        assertTrue(view.isAttendEnabled());
 
-        assertTrue(view.isJoinEnabled());
-        assertTrue(view.isLeaveEnabled());
+        open(100, "Standup", "", true);
+        assertTrue(view.isAttendEnabled());
     }
 
     @Test
-    void pressingJoinGivesTheEventIdToTheAction() {
+    void theButtonFollowsTheActionForTheCurrentAttendance() {
+        open(100, "Standup", "", true);
+        assertEquals("Leave", view.getAttendButtonText());
+        assertFalse(view.isAttendEnabled());
+
+        view.setJoinAction(id -> { });
+        assertFalse(view.isAttendEnabled());
+
+        view.setLeaveAction(id -> { });
+        assertTrue(view.isAttendEnabled());
+    }
+
+    @Test
+    void pressingItWhileNotAttendingJoinsAndNeverLeaves() {
         final List<Integer> joined = new ArrayList<>();
+        final List<Integer> left = new ArrayList<>();
         view.setJoinAction(joined::add);
+        view.setLeaveAction(left::add);
         open(100, "Standup", "", false);
 
-        view.pressJoin();
+        view.pressAttend();
 
         assertEquals(List.of(100), joined);
+        assertTrue(left.isEmpty());
     }
 
     @Test
-    void pressingLeaveGivesTheEventIdToTheAction() {
+    void pressingItWhileAttendingLeavesAndNeverJoins() {
+        final List<Integer> joined = new ArrayList<>();
         final List<Integer> left = new ArrayList<>();
+        view.setJoinAction(joined::add);
         view.setLeaveAction(left::add);
         open(100, "Standup", "", true);
 
-        view.pressLeave();
+        view.pressAttend();
 
         assertEquals(List.of(100), left);
+        assertTrue(joined.isEmpty());
+    }
+
+    @Test
+    void theSameButtonJoinsThenLeavesAsTheStateChanges() {
+        final List<String> calls = new ArrayList<>();
+        view.setJoinAction(id -> {
+            calls.add("join " + id);
+            open(id, "Standup", "", true);
+        });
+        view.setLeaveAction(id -> {
+            calls.add("leave " + id);
+            open(id, "Standup", "", false);
+        });
+        open(100, "Standup", "", false);
+
+        view.pressAttend();
+        assertEquals("Leave", view.getAttendButtonText());
+        view.pressAttend();
+        assertEquals("Join", view.getAttendButtonText());
+
+        assertEquals(List.of("join 100", "leave 100"), calls);
+    }
+
+    @Test
+    void showsTheReasonAnActionFailedAndClearsItWhenThereIsNone() {
+        open(100, "Standup", "", false);
+        assertEquals(" ", view.getErrorText());
+
+        viewModel.getState().setErrorMessage("This event no longer exists.");
+        viewModel.firePropertyChanged();
+        assertEquals("This event no longer exists.", view.getErrorText());
+
+        viewModel.getState().setErrorMessage("");
+        viewModel.firePropertyChanged();
+        assertEquals(" ", view.getErrorText());
     }
 
     @Test
@@ -132,8 +189,6 @@ class EventViewTest {
         state.setAuthorName("alice");
         state.setAttendeesText("alice, Bob");
         state.setAttending(attending);
-        state.setJoinVisible(!attending);
-        state.setLeaveVisible(attending);
         state.setOpen(true);
         viewModel.firePropertyChanged();
     }

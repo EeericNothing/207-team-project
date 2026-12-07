@@ -19,7 +19,9 @@ public class ViewEventViewModel extends ViewModel<ViewEventState> {
     public static final String ATTENDEES_LABEL = "Attendees";
     public static final String ATTENDING_TEXT = "You are attending";
     public static final String NOT_ATTENDING_TEXT = "You are not attending";
+    /** What the attend button says while the user is not attending. */
     public static final String JOIN_LABEL = "Join";
+    /** What the attend button says while the user is attending. */
     public static final String LEAVE_LABEL = "Leave";
     public static final String CLOSE_LABEL = "Close";
 

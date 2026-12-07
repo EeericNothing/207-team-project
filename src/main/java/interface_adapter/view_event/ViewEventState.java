@@ -6,9 +6,9 @@ import java.util.List;
 /**
  * What the event dialog currently shows.
  *
- * <p>Times are already written out for the user, and which buttons show is already
- * decided, so the dialog only copies these values onto the screen. The dialog is
- * shown only while {@link #isOpen()} is true.</p>
+ * <p>Times are already written out for the user, so the dialog only copies these values
+ * onto the screen. Whether the one Join/Leave button reads "Join" or "Leave" follows from
+ * {@link #isAttending()}. The dialog is shown only while {@link #isOpen()} is true.</p>
  */
 public class ViewEventState {
 
@@ -22,8 +22,7 @@ public class ViewEventState {
     private List<String> attendeeNames = new ArrayList<>();
     private boolean attending;
     private boolean author;
-    private boolean joinVisible;
-    private boolean leaveVisible;
+    private String errorMessage = "";
     private boolean open;
 
     public int getEventId() {
@@ -106,20 +105,17 @@ public class ViewEventState {
         this.author = author;
     }
 
-    public boolean isJoinVisible() {
-        return joinVisible;
+    /**
+     * Returns why the last Join or Leave did not work.
+     *
+     * @return the message, or an empty string when there is nothing to report
+     */
+    public String getErrorMessage() {
+        return errorMessage;
     }
 
-    public void setJoinVisible(boolean joinVisible) {
-        this.joinVisible = joinVisible;
-    }
-
-    public boolean isLeaveVisible() {
-        return leaveVisible;
-    }
-
-    public void setLeaveVisible(boolean leaveVisible) {
-        this.leaveVisible = leaveVisible;
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
     }
 
     /**

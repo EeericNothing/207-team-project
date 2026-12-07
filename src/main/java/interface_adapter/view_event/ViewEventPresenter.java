@@ -50,8 +50,7 @@ public class ViewEventPresenter implements ViewEventOutputBoundary {
         state.setAttendeesText(attendeesText(outputData));
         state.setAttending(outputData.isAttending());
         state.setAuthor(outputData.isAuthor());
-        state.setJoinVisible(!outputData.isAttending());
-        state.setLeaveVisible(outputData.isAttending());
+        state.setErrorMessage("");
         state.setOpen(true);
         viewEventViewModel.firePropertyChanged();
     }
