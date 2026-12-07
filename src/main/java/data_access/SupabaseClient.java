@@ -179,6 +179,27 @@ public class SupabaseClient {
     }
 
     /**
+     * Updates rows matching a column value and returns the updated rows as stored.
+     *
+     * @param table   table to update
+     * @param column  filter column
+     * @param value   filter value
+     * @param changes columns and values to update
+     * @return the updated rows returned by PostgREST
+     */
+    public JSONArray updateWhereEqualsReturning(String table, String column, String value, JSONObject changes) {
+        final HttpUrl url = tableUrl(table).addQueryParameter(column, "eq." + value).build();
+        final Request request = new Request.Builder()
+                .url(url)
+                .patch(RequestBody.create(changes.toString(), JSON_TYPE))
+                .header("apikey", apiKey)
+                .header("Content-Type", "application/json")
+                .header("Prefer", "return=representation")
+                .build();
+        return readArray(request);
+    }
+
+    /**
      * Deletes rows matching a column value.
      *
      * @param table table to delete from

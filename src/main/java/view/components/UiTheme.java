@@ -75,6 +75,24 @@ public final class UiTheme {
     /** The wash over the column for today. */
     public static final Color TODAY_TINT = new Color(0xFFF8E1);
 
+    /** Selected free availability slot in the UC4 editor. */
+    public static final Color AVAILABILITY_FREE = new Color(0xC8E6C9);
+
+    /** Attended event marker tint in the UC4 editor. */
+    public static final Color AVAILABILITY_EVENT = new Color(0xFFE0B2);
+
+    /** Heatmap ramp from least to most available members in UC15. */
+    public static final Color[] HEATMAP_COLOURS = {
+        new Color(0xE8F5E9),
+        new Color(0xC8E6C9),
+        new Color(0xA5D6A7),
+        new Color(0x81C784),
+        new Color(0x66BB6A),
+    };
+
+    /** Success feedback text. */
+    public static final Color SUCCESS = new Color(0x1E7E34);
+
     /**
      * The colours an event is drawn in, chosen by its identifier.
      *

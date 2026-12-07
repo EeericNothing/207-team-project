@@ -1,6 +1,7 @@
 package entity;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class User {
     private final int id;
@@ -16,21 +17,35 @@ public class User {
         this.username = username;
         this.password = password;
         this.email = email;
-        this.attendingEvents = attendingEvents;
+        this.attendingEvents = attendingEvents == null ? new ArrayList<>() : new ArrayList<>(attendingEvents);
+        this.availability = new ArrayList<>();
+        this.calendars = new ArrayList<>();
     }
 
     public int getId() {
         return id;
     }
+
     public String getUsername() {
         return username;
     }
+
     public String getPassword() {
         return password;
     }
+
     public String getEmail() {
         return email;
     }
+
+    public List<TimeSlot> getAvailability() {
+        return new ArrayList<>(availability);
+    }
+
+    public void setAvailability(List<TimeSlot> slots) {
+        this.availability = slots == null ? new ArrayList<>() : new ArrayList<>(slots);
+    }
+
     public Boolean isAttendingEvents(Event event) {
         for (Event e : attendingEvents) {
             if (e.equals(event)) {

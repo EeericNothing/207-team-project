@@ -46,6 +46,8 @@ public class WeekGridPanel extends JPanel implements Scrollable {
     private static final int PREFERRED_WIDTH = 760;
     private static final int TEXT_PADDING = 4;
     private static final int HOURS = 24;
+    private static final int SLOTS_PER_DAY = 48;
+    private static final int SLOT_MINUTES = 30;
     private static final int HOVER_OFFSET = 14;
     // The grid is drawn in the application's own colours, which live in UiTheme and
     // only there, so that the calendar and the screens around it stay one program.
@@ -54,6 +56,7 @@ public class WeekGridPanel extends JPanel implements Scrollable {
     private static final Color TODAY_TINT = UiTheme.TODAY_TINT;
     private static final Color TEXT_COLOR = UiTheme.TEXT;
     private static final Color[] BLOCK_COLORS = UiTheme.EVENT_COLOURS;
+    private static final Color[] HEATMAP_COLORS = UiTheme.HEATMAP_COLOURS;
     private static final DateTimeFormatter DAY_HEADING = DateTimeFormatter.ofPattern("EEE d", Locale.ENGLISH);
 
     private final List<EventSelectionListener> listeners = new ArrayList<>();
@@ -62,6 +65,9 @@ public class WeekGridPanel extends JPanel implements Scrollable {
     private LocalDate today;
     private List<CalendarEventItem> items = new ArrayList<>();
     private List<LaidOutBlock> blocks = new ArrayList<>();
+    private int[] heatmapCounts;
+    private int heatmapSelectedCount;
+    private List<List<String>> heatmapFreeMembers = Collections.emptyList();
     private String hoverText;
     private Point hoverPoint = new Point();
 
@@ -126,6 +132,44 @@ public class WeekGridPanel extends JPanel implements Scrollable {
     }
 
     /**
+     * Displays a Use Case 15 availability heatmap overlay behind the week's events.
+     *
+     * @param freeCounts        336 half-hour counts of free selected members
+     * @param selectedCount     number of members currently selected in the filter
+     * @param freeMembersBySlot names of free members per half-hour slot (for hover tooltips)
+     */
+    public void setAvailabilityHeatmap(int[] freeCounts, int selectedCount,
+                                       List<List<String>> freeMembersBySlot) {
+        if (freeCounts == null || freeCounts.length != WeekWindow.DAYS * SLOTS_PER_DAY) {
+            clearAvailabilityHeatmap();
+            return;
+        }
+        this.heatmapCounts = freeCounts.clone();
+        this.heatmapSelectedCount = selectedCount;
+        this.heatmapFreeMembers = freeMembersBySlot == null ? Collections.emptyList() : freeMembersBySlot;
+        repaint();
+    }
+
+    /**
+     * Removes any active availability heatmap overlay.
+     */
+    public void clearAvailabilityHeatmap() {
+        this.heatmapCounts = null;
+        this.heatmapSelectedCount = 0;
+        this.heatmapFreeMembers = Collections.emptyList();
+        repaint();
+    }
+
+    /**
+     * Returns whether an availability heatmap is currently displayed.
+     *
+     * @return true if a heatmap is active
+     */
+    public boolean hasAvailabilityHeatmap() {
+        return heatmapCounts != null;
+    }
+
+    /**
      * Returns the blocks being drawn.
      *
      * @return a read-only list, in drawing order
@@ -156,9 +200,37 @@ public class WeekGridPanel extends JPanel implements Scrollable {
      * @return the event's name and time, or null if no event is there
      */
     String tooltipAt(int x, int y) {
-        return geometry().blockAt(x, y, blocks)
-                .map(laidOut -> laidOut.getBlock().getName() + " (" + laidOut.getBlock().getTimeLabel() + ")")
-                .orElse(null);
+        final Optional<String> eventTip = geometry().blockAt(x, y, blocks)
+                .map(laidOut -> laidOut.getBlock().getName() + " (" + laidOut.getBlock().getTimeLabel() + ")");
+        if (eventTip.isPresent()) {
+            return eventTip.get();
+        }
+        return heatmapTooltipAt(x, y);
+    }
+
+    private String heatmapTooltipAt(int x, int y) {
+        if (heatmapCounts == null || heatmapSelectedCount <= 0) {
+            return null;
+        }
+        final GridGeometry geometry = geometry();
+        if (x < geometry.getGutterWidth() || y < geometry.getHeaderHeight()) {
+            return null;
+        }
+        final int day = (x - geometry.getGutterWidth()) / Math.max(1, geometry.getColumnWidth());
+        final int slot = (y - geometry.getHeaderHeight()) * 2 / HOUR_HEIGHT;
+        if (day < 0 || day >= WeekWindow.DAYS || slot < 0 || slot >= SLOTS_PER_DAY) {
+            return null;
+        }
+        final int index = day * SLOTS_PER_DAY + slot;
+        final int count = heatmapCounts[index];
+        if (count <= 0) {
+            return null;
+        }
+        final String base = "Free: " + count + "/" + heatmapSelectedCount;
+        if (index < heatmapFreeMembers.size() && !heatmapFreeMembers.get(index).isEmpty()) {
+            return base + " (" + String.join(", ", heatmapFreeMembers.get(index)) + ")";
+        }
+        return base;
     }
 
     /**
@@ -272,11 +344,12 @@ public class WeekGridPanel extends JPanel implements Scrollable {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         final GridGeometry geometry = geometry();
         drawDayColumns(g, geometry);
+        drawHeatmap(g, geometry);
         drawHourLines(g, geometry);
         for (LaidOutBlock block : blocks) {
             drawBlock(g, geometry.boundsOf(block), block.getBlock());
         }
-        if (blocks.isEmpty()) {
+        if (blocks.isEmpty() && heatmapCounts == null) {
             drawCentered(g, geometry, CalendarViewModel.NO_EVENTS_THIS_WEEK_LABEL);
         }
         drawDayHeadings(g, geometry);
@@ -339,6 +412,32 @@ public class WeekGridPanel extends JPanel implements Scrollable {
         g.setColor(GRID_LINE);
         final int right = geometry.columnX(WeekWindow.DAYS);
         g.drawLine(right, 0, right, geometry.totalHeight());
+    }
+
+    private void drawHeatmap(Graphics2D g, GridGeometry geometry) {
+        if (heatmapCounts == null || heatmapSelectedCount <= 0) {
+            return;
+        }
+        final int cellHeight = HOUR_HEIGHT / 2;
+        final int cellWidth = geometry.getColumnWidth();
+        for (int day = 0; day < WeekWindow.DAYS; day++) {
+            final int x = geometry.columnX(day);
+            for (int slot = 0; slot < SLOTS_PER_DAY; slot++) {
+                final int count = heatmapCounts[day * SLOTS_PER_DAY + slot];
+                if (count > 0) {
+                    final int y = geometry.yOf(slot * SLOT_MINUTES);
+                    g.setColor(heatmapColor(count, heatmapSelectedCount));
+                    g.fillRect(x + 1, y, Math.max(0, cellWidth - 1), cellHeight);
+                }
+            }
+        }
+    }
+
+    private static Color heatmapColor(int count, int total) {
+        final double ratio = Math.min(1.0, (double) count / Math.max(1, total));
+        final int idx = Math.min(HEATMAP_COLORS.length - 1,
+                (int) Math.floor(ratio * HEATMAP_COLORS.length));
+        return HEATMAP_COLORS[idx];
     }
 
     private void drawHourLines(Graphics2D g, GridGeometry geometry) {

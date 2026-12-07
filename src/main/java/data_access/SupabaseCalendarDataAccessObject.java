@@ -58,6 +58,7 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
     private static final String CALENDARS = "shared_calendars";
     private static final String MEMBERSHIPS = "calendar_memberships";
     private static final String EVENTS = "events";
+    private static final String EVENT_ATTENDEES = "event_attendees";
     private static final String USERS = "users";
 
     private static final String ID = "id";
@@ -72,6 +73,7 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
     private static final String CALENDAR_COLUMNS = "id,name,calendar_memberships(user_id),events(id)";
     private static final String MEMBER_CALENDAR_COLUMNS = "shared_calendars(" + CALENDAR_COLUMNS + ")";
     private static final String EVENT_COLUMNS = "id,name,description,starts_at,ends_at,author_id,event_attendees(user_id)";
+    private static final String ATTENDING_EVENT_COLUMNS = "events(starts_at,ends_at)";
     private static final String USER_COLUMNS = "id,username";
 
     private final SupabaseClient client;
@@ -209,6 +211,32 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
         }
         calendars.sort(Comparator.comparingInt(SharedCalendar::getCalendarId));
         return calendars;
+    }
+
+    /**
+     * Returns the scheduled time slots of all events attended by the given user.
+     *
+     * @param userId the user's identifier
+     * @return attended event time slots
+     */
+    public List<TimeSlot> getAttendingEventTimes(int userId) {
+        final JSONArray rows = client.selectWhereEquals(EVENT_ATTENDEES, USER_ID, String.valueOf(userId),
+                ATTENDING_EVENT_COLUMNS);
+        final List<TimeSlot> times = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            final JSONObject event = rows.getJSONObject(i).optJSONObject(EVENTS);
+            if (event != null) {
+                try {
+                    times.add(new TimeSlot(toLocal(event.getString(STARTS_AT)),
+                            toLocal(event.getString(ENDS_AT))));
+                }
+                catch (JSONException | DateTimeParseException | IllegalArgumentException exception) {
+                    throw new DataAccessException("Supabase returned an attended event that could not be read.",
+                            exception);
+                }
+            }
+        }
+        return times;
     }
 
     /**

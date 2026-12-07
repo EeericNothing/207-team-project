@@ -3,7 +3,7 @@ package app;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.GridLayout;
-import java.util.Arrays;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -18,9 +18,13 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
+import data_access.FileAvailabilityDataAccessObject;
+import data_access.FileNotificationFailureLog;
 import data_access.InMemoryCalendarDataAccessObject;
 import data_access.InMemoryUserDataAccessObject;
 import data_access.PlainTextPasswordHasher;
+import data_access.ResendEmailService;
+import data_access.SupabaseAvailabilityDataAccessObject;
 import data_access.SupabaseCalendarDataAccessObject;
 import data_access.SupabaseClient;
 import data_access.SupabaseUserDataAccessObject;
@@ -34,6 +38,9 @@ import interface_adapter.create_calendar.CreateCalendarController;
 import interface_adapter.create_calendar.CreateCalendarPresenter;
 import interface_adapter.create_calendar.CreateCalendarState;
 import interface_adapter.create_calendar.CreateCalendarViewModel;
+import interface_adapter.filter_availability.FilterAvailabilityController;
+import interface_adapter.filter_availability.FilterAvailabilityPresenter;
+import interface_adapter.filter_availability.FilterAvailabilityViewModel;
 import interface_adapter.join_calendar.JoinCalendarController;
 import interface_adapter.join_calendar.JoinCalendarPresenter;
 import interface_adapter.join_calendar.JoinCalendarViewModel;
@@ -45,6 +52,11 @@ import interface_adapter.login.LoginPresenter;
 import interface_adapter.login.LoginViewModel;
 import interface_adapter.logout.LogoutController;
 import interface_adapter.logout.LogoutPresenter;
+import interface_adapter.notify_event.NotifyEventPresenter;
+import interface_adapter.notify_event.NotifyEventViewModel;
+import interface_adapter.set_availability.SetAvailabilityController;
+import interface_adapter.set_availability.SetAvailabilityPresenter;
+import interface_adapter.set_availability.SetAvailabilityViewModel;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
@@ -61,6 +73,8 @@ import use_case.add_event.AddEventInteractor;
 import use_case.add_event.AddEventOutputBoundary;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.create_calendar.CreateCalendarInteractor;
+import use_case.filter_availability.FilterAvailabilityDataAccessInterface;
+import use_case.filter_availability.FilterAvailabilityInteractor;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarInteractor;
 import use_case.login.LoginUserDataAccessInterface;
@@ -71,6 +85,13 @@ import use_case.login.LoginOutputBoundary;
 import use_case.logout.LogoutInputBoundary;
 import use_case.logout.LogoutInteractor;
 import use_case.logout.LogoutOutputBoundary;
+import use_case.notify_event.EmailServiceInterface;
+import use_case.notify_event.NotificationFailureLogInterface;
+import use_case.notify_event.NotifyEventInputBoundary;
+import use_case.notify_event.NotifyEventInteractor;
+import use_case.notify_event.NotifyEventUserDataAccessInterface;
+import use_case.set_availability.SetAvailabilityDataAccessInterface;
+import use_case.set_availability.SetAvailabilityInteractor;
 import use_case.signup.SignupInputBoundary;
 import use_case.signup.SignupInteractor;
 import use_case.signup.SignupOutputBoundary;
@@ -81,6 +102,7 @@ import use_case.view_calendar.ViewCalendarInputBoundary;
 import use_case.view_calendar.ViewCalendarInteractor;
 import use_case.view_calendar.ViewCalendarOutputBoundary;
 import view.CalendarView;
+import view.EditAvailabilityView;
 import view.JoinCalendarDialog;
 import view.LoggedInView;
 import view.LoginView;
@@ -124,6 +146,11 @@ public class AppBuilder {
      * it: who is logged in. A use case that needs the current user takes this.
      */
     private final CurrentUserDataAccessInterface currentUserDataAccess;
+    private final NotifyEventUserDataAccessInterface notifyUserDataAccess;
+    private final SetAvailabilityDataAccessInterface setAvailabilityDataAccess;
+    private final FilterAvailabilityDataAccessInterface filterAvailabilityDataAccess;
+    private final EmailServiceInterface emailService;
+    private final NotificationFailureLogInterface notificationFailureLog;
 
     private SignupView signupView;
     private SignupViewModel signupViewModel;
@@ -148,6 +175,10 @@ public class AppBuilder {
     private CalendarView calendarView;
     private CalendarViewModel calendarViewModel;
     private ViewCalendarController viewCalendarController;
+    private EditAvailabilityView editAvailabilityView;
+    private FilterAvailabilityViewModel filterAvailabilityViewModel;
+    private NotifyEventViewModel notifyEventViewModel;
+    private NotifyEventInputBoundary eventNotifier;
 
     /**
      * Chooses where accounts are stored and prepares the window.
@@ -158,13 +189,17 @@ public class AppBuilder {
      */
     public AppBuilder() {
         final AppConfig config = AppConfig.load();
+        emailService = new ResendEmailService(config.getEmailApiKey(), config.getEmailFrom());
+        notificationFailureLog = new FileNotificationFailureLog(
+                Paths.get("data", "notification-failures.jsonl"));
         if (config.hasSupabase()) {
-            final SupabaseUserDataAccessObject supabase = new SupabaseUserDataAccessObject(
-                    new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey()), userFactory);
+            final SupabaseClient userClient = new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey());
+            final SupabaseUserDataAccessObject supabase = new SupabaseUserDataAccessObject(userClient, userFactory);
             signupDataAccess = supabase;
             loginDataAccess = supabase;
             logoutDataAccess = supabase;
             currentUserDataAccess = supabase;
+            notifyUserDataAccess = supabase;
 
             final SupabaseCalendarDataAccessObject supabaseCalendars = new SupabaseCalendarDataAccessObject(
                     new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey()));
@@ -174,6 +209,11 @@ public class AppBuilder {
             // The same Supabase adapter stores and loads calendar events.
             addEventDataAccess = supabaseCalendars;
             memberCalendarsDataAccess = supabaseCalendars;
+
+            final SupabaseAvailabilityDataAccessObject supabaseAvailability =
+                    new SupabaseAvailabilityDataAccessObject(userClient, supabaseCalendars);
+            setAvailabilityDataAccess = supabaseAvailability;
+            filterAvailabilityDataAccess = supabaseAvailability;
             demoCalendarStore = null;
         }
         else {
@@ -182,6 +222,7 @@ public class AppBuilder {
             loginDataAccess = inMemory;
             logoutDataAccess = inMemory;
             currentUserDataAccess = inMemory;
+            notifyUserDataAccess = inMemory;
 
             final InMemoryCalendarDataAccessObject demo = DemoCalendarData.seed(LocalDate.now());
             calendarDataAccess = demo;
@@ -189,6 +230,11 @@ public class AppBuilder {
             joinCalendarDataAccess = demo;
             addEventDataAccess = demo;
             memberCalendarsDataAccess = userId -> List.of();
+
+            final FileAvailabilityDataAccessObject localAvailability = new FileAvailabilityDataAccessObject(
+                    Paths.get("data", "availability.json"), inMemory, inMemory, demo);
+            setAvailabilityDataAccess = localAvailability;
+            filterAvailabilityDataAccess = localAvailability;
             demoCalendarStore = demo;
         }
 
@@ -282,8 +328,98 @@ public class AppBuilder {
                 new LogoutInteractor(logoutDataAccess, logoutPresenter);
         final LogoutController logoutController = new LogoutController(logoutInteractor);
         loggedInView.setLogoutController(logoutController);
-        calendarView.setLogoutAction(() -> logoutController.execute(loggedInViewModel.getState().getUsername()));
+        calendarView.setLogoutAction(() -> {
+            resetAvailabilityState();
+            logoutController.execute(loggedInViewModel.getState().getUsername());
+        });
         return this;
+    }
+
+    /**
+     * Wires Use Case 4 (Set Up Own Availability) to its screen and connects it from the calendar view.
+     *
+     * @return this builder
+     */
+    public AppBuilder addSetAvailabilityUseCase() {
+        final SetAvailabilityViewModel viewModel = new SetAvailabilityViewModel();
+        final SetAvailabilityPresenter presenter = new SetAvailabilityPresenter(viewModel);
+        final SetAvailabilityController controller = new SetAvailabilityController(
+                new SetAvailabilityInteractor(currentUserDataAccess, setAvailabilityDataAccess, presenter));
+        editAvailabilityView = new EditAvailabilityView(viewModel, controller);
+        editAvailabilityView.setBackAction(this::showCalendarScreen);
+        cardPanel.add(editAvailabilityView, editAvailabilityView.getViewName());
+        if (calendarView != null) {
+            calendarView.setEditAvailabilityAction(weekStart -> {
+                editAvailabilityView.openPeriod(weekStart);
+                viewManagerModel.setState(editAvailabilityView.getViewName());
+                viewManagerModel.firePropertyChanged();
+            });
+        }
+        return this;
+    }
+
+    /**
+     * Wires Use Case 15 (Filter Calendars to see user availability) directly into the calendar screen.
+     *
+     * @return this builder
+     */
+    public AppBuilder addFilterAvailabilityUseCase() {
+        filterAvailabilityViewModel = new FilterAvailabilityViewModel();
+        final FilterAvailabilityPresenter presenter =
+                new FilterAvailabilityPresenter(filterAvailabilityViewModel);
+        final FilterAvailabilityController controller = new FilterAvailabilityController(
+                new FilterAvailabilityInteractor(currentUserDataAccess, filterAvailabilityDataAccess, presenter));
+        if (calendarView != null) {
+            calendarView.setAvailabilityFilter(controller, filterAvailabilityViewModel);
+        }
+        return this;
+    }
+
+    /**
+     * Wires Use Case 16 (Notify When Event Details Change) for event editing and cancellation flows.
+     *
+     * @return this builder
+     */
+    public AppBuilder addNotifyEventUseCase() {
+        notifyEventViewModel = new NotifyEventViewModel();
+        final NotifyEventPresenter presenter = new NotifyEventPresenter(notifyEventViewModel);
+        eventNotifier = new NotifyEventInteractor(
+                notifyUserDataAccess, emailService, notificationFailureLog, presenter);
+        return this;
+    }
+
+    /**
+     * Returns the Use Case 16 notification boundary so event-editing/cancellation interactors can invoke it.
+     *
+     * @return the event notification input boundary, or null if not yet wired
+     */
+    public NotifyEventInputBoundary getEventNotifier() {
+        return eventNotifier;
+    }
+
+    /**
+     * Returns the view model holding the latest Use Case 16 notification summary.
+     *
+     * @return the notification view model, or null if not yet wired
+     */
+    public NotifyEventViewModel getNotifyEventViewModel() {
+        return notifyEventViewModel;
+    }
+
+    private void showCalendarScreen() {
+        if (calendarViewModel != null) {
+            viewManagerModel.setState(calendarViewModel.getViewName());
+            viewManagerModel.firePropertyChanged();
+        }
+    }
+
+    private void resetAvailabilityState() {
+        if (editAvailabilityView != null) {
+            editAvailabilityView.reset();
+        }
+        if (filterAvailabilityViewModel != null) {
+            filterAvailabilityViewModel.clear();
+        }
     }
 
     /**
