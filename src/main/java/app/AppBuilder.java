@@ -37,6 +37,8 @@ import interface_adapter.create_calendar.CreateCalendarViewModel;
 import interface_adapter.join_calendar.JoinCalendarController;
 import interface_adapter.join_calendar.JoinCalendarPresenter;
 import interface_adapter.join_calendar.JoinCalendarViewModel;
+import interface_adapter.leave_calendar.LeaveCalendarController;
+import interface_adapter.leave_calendar.LeaveCalendarPresenter;
 import interface_adapter.event.AddEventController;
 import interface_adapter.event.AddEventPresenter;
 import interface_adapter.logged_in.LoggedInViewModel;
@@ -63,6 +65,7 @@ import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.create_calendar.CreateCalendarInteractor;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarInteractor;
+import use_case.leave_calendar.LeaveCalendarInteractor;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.logout.LogoutUserDataAccessInterface;
 import use_case.login.LoginInputBoundary;
@@ -312,6 +315,13 @@ public class AppBuilder {
         calendarView.setSidebarActions(this::showPersonalCalendar, viewCalendarController::execute,
                 this::showCreateCalendarDialog, this::showJoinCalendarDialog);
         calendarViewModel.addPropertyChangeListener(event -> refreshCalendarSidebar());
+        if (demoCalendarStore != null) {
+            final LeaveCalendarPresenter leavePresenter = new LeaveCalendarPresenter(calendarViewModel);
+            final LeaveCalendarInteractor leaveInteractor =
+                    new LeaveCalendarInteractor(currentUserDataAccess, demoCalendarStore, leavePresenter);
+            final LeaveCalendarController leaveController = new LeaveCalendarController(leaveInteractor);
+            calendarView.setLeaveCalendarAction(leaveController::execute);
+        }
         return this;
     }
 
