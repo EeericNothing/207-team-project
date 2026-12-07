@@ -146,6 +146,52 @@ class EventViewTest {
     }
 
     @Test
+    void deleteShowsOnlyToTheAuthor() {
+        open(100, "Standup", "", true, false);
+        assertFalse(view.isDeleteShown());
+
+        open(100, "Standup", "", true, true);
+        assertTrue(view.isDeleteShown());
+
+        open(101, "Review", "", false, false);
+        assertFalse(view.isDeleteShown());
+    }
+
+    @Test
+    void deleteIsDisabledUntilAnActionIsGiven() {
+        open(100, "Standup", "", true, true);
+        assertFalse(view.isDeleteEnabled());
+
+        view.setDeleteAction(id -> { });
+
+        assertTrue(view.isDeleteEnabled());
+    }
+
+    @Test
+    void pressingDeleteAsksFirstAndGivesTheEventIdToTheActionWhenTheUserAgrees() {
+        final List<Integer> deleted = new ArrayList<>();
+        view.setDeleteAction(deleted::add);
+        view.setDeleteConfirmation(() -> true);
+        open(100, "Standup", "", true, true);
+
+        view.pressDelete();
+
+        assertEquals(List.of(100), deleted);
+    }
+
+    @Test
+    void pressingDeleteDoesNothingWhenTheUserDoesNotAgree() {
+        final List<Integer> deleted = new ArrayList<>();
+        view.setDeleteAction(deleted::add);
+        view.setDeleteConfirmation(() -> false);
+        open(100, "Standup", "", true, true);
+
+        view.pressDelete();
+
+        assertTrue(deleted.isEmpty());
+    }
+
+    @Test
     void showsTheReasonAnActionFailedAndClearsItWhenThereIsNone() {
         open(100, "Standup", "", false);
         assertEquals(" ", view.getErrorText());
@@ -180,6 +226,10 @@ class EventViewTest {
     }
 
     private void open(int eventId, String name, String description, boolean attending) {
+        open(eventId, name, description, attending, false);
+    }
+
+    private void open(int eventId, String name, String description, boolean attending, boolean author) {
         final ViewEventState state = viewModel.getState();
         state.setEventId(eventId);
         state.setName(name);
@@ -189,6 +239,7 @@ class EventViewTest {
         state.setAuthorName("alice");
         state.setAttendeesText("alice, Bob");
         state.setAttending(attending);
+        state.setAuthor(author);
         state.setOpen(true);
         viewModel.firePropertyChanged();
     }

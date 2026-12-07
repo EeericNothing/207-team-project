@@ -38,6 +38,8 @@ import interface_adapter.join_calendar.JoinCalendarPresenter;
 import interface_adapter.join_calendar.JoinCalendarViewModel;
 import interface_adapter.event.AddEventController;
 import interface_adapter.event.AddEventPresenter;
+import interface_adapter.event.DeleteEventController;
+import interface_adapter.event.DeleteEventPresenter;
 import interface_adapter.event.EventViewModel;
 import interface_adapter.event.JoinEventController;
 import interface_adapter.event.JoinEventPresenter;
@@ -68,6 +70,8 @@ import use_case.add_event.AddEventInteractor;
 import use_case.add_event.AddEventOutputBoundary;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.create_calendar.CreateCalendarInteractor;
+import use_case.delete_event.DeleteEventDataAccessInterface;
+import use_case.delete_event.DeleteEventInteractor;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.join_event.JoinEventInteractor;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
@@ -166,6 +170,9 @@ public class AppBuilder {
     private final JoinEventDataAccessInterface joinEventDataAccess;
     private final LeaveEventDataAccessInterface leaveEventDataAccess;
 
+    /** Where Delete Event reads and removes events. */
+    private final DeleteEventDataAccessInterface deleteEventDataAccess;
+
     /** The sample data, only when Supabase is not configured; null otherwise. */
     private final InMemoryCalendarDataAccessObject demoCalendarStore;
     private CalendarView calendarView;
@@ -174,6 +181,9 @@ public class AppBuilder {
     private ViewEventViewModel viewEventViewModel;
     private ViewEventController viewEventController;
     private EventDialog eventDialog;
+
+    /** What joining, leaving and deleting an event report to; the event dialog listens to it. */
+    private final EventViewModel eventViewModel = new EventViewModel();
 
     /**
      * Chooses where accounts are stored and prepares the window.
@@ -203,6 +213,7 @@ public class AppBuilder {
             viewEventDataAccess = supabaseCalendars;
             joinEventDataAccess = supabaseCalendars;
             leaveEventDataAccess = supabaseCalendars;
+            deleteEventDataAccess = supabaseCalendars;
             demoCalendarStore = null;
         }
         else {
@@ -221,6 +232,7 @@ public class AppBuilder {
             viewEventDataAccess = demo;
             joinEventDataAccess = demo;
             leaveEventDataAccess = demo;
+            deleteEventDataAccess = demo;
             demoCalendarStore = demo;
         }
 
@@ -384,20 +396,21 @@ public class AppBuilder {
                 new ViewEventInteractor(viewEventDataAccess, currentUserDataAccess, viewEventPresenter);
         viewEventController = new ViewEventController(viewEventInteractor);
         calendarView.addEventSelectionListener(this::openEvent);
+
+        eventViewModel.addPropertyChangeListener(new RefreshEventDialogAfterAction(eventViewModel,
+                viewEventViewModel, eventDialog::close, this::openEvent, this::reloadCalendar));
         return this;
     }
 
     /**
      * Wires the Join Event and Leave Event use cases to the one button in the event dialog. The
      * button joins while the user is not attending and leaves while they are, and the dialog and
-     * calendar are brought up to date afterwards. The Event View use case has to have been wired
-     * first.
+     * calendar are brought up to date afterwards (see {@link #addViewEventUseCase()}). The Event
+     * View use case has to have been wired first.
      *
      * @return this builder
      */
     public AppBuilder addJoinLeaveEventUseCases() {
-        final EventViewModel eventViewModel = new EventViewModel();
-
         final JoinEventController joinEventController = new JoinEventController(
                 new JoinEventInteractor(joinEventDataAccess, currentUserDataAccess,
                         new JoinEventPresenter(eventViewModel)));
@@ -406,9 +419,20 @@ public class AppBuilder {
                         new LeaveEventPresenter(eventViewModel)));
         eventDialog.setJoinAction(joinEventController::execute);
         eventDialog.setLeaveAction(leaveEventController::execute);
+        return this;
+    }
 
-        eventViewModel.addPropertyChangeListener(new RefreshEventDialogAfterAction(eventViewModel,
-                viewEventViewModel, eventDialog::close, this::openEvent, this::reloadCalendar));
+    /**
+     * Wires the Delete Event use case to the Delete button in the event dialog, which only the
+     * author of an event sees. The Event View use case has to have been wired first.
+     *
+     * @return this builder
+     */
+    public AppBuilder addDeleteEventUseCase() {
+        final DeleteEventController deleteEventController = new DeleteEventController(
+                new DeleteEventInteractor(deleteEventDataAccess, currentUserDataAccess,
+                        new DeleteEventPresenter(eventViewModel)));
+        eventDialog.setDeleteAction(deleteEventController::execute);
         return this;
     }
 

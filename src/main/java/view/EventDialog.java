@@ -80,6 +80,15 @@ public class EventDialog implements PropertyChangeListener {
         eventView.setLeaveAction(action);
     }
 
+    /**
+     * Sets what happens when the author confirms deleting the event in the dialog.
+     *
+     * @param action receives the id of the event shown; until one is set Delete is disabled
+     */
+    public void setDeleteAction(IntConsumer action) {
+        eventView.setDeleteAction(action);
+    }
+
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
         if (viewModel.getState().isOpen()) {

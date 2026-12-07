@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 
 import javax.swing.BorderFactory;
@@ -12,6 +13,7 @@ import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -32,6 +34,10 @@ import view.components.UiTheme;
  * <p>One button does both: it says "Join" and joins while the user is not attending, and says
  * "Leave" and leaves while they are. Until the action it would run is handed in, it is shown
  * disabled rather than doing nothing when pressed.</p>
+ *
+ * <p>The Delete button is shown only to the author of the event, and asks the user to confirm
+ * before it runs its action. The view model says whether the user is the author; whether a
+ * delete is allowed is still decided by the use case.</p>
  *
  * <p>The window that shows this content is {@link EventDialog}. Keeping the two apart lets this
  * panel be built and checked without a display.</p>
@@ -54,10 +60,13 @@ public class EventView extends JPanel implements PropertyChangeListener {
     private final JLabel attendingLabel = new JLabel(" ");
     private final JLabel errorLabel = new JLabel(" ");
     private final JButton attendButton = new SecondaryButton(ViewEventViewModel.JOIN_LABEL);
+    private final JButton deleteButton = new SecondaryButton(ViewEventViewModel.DELETE_LABEL);
     private final JButton closeButton = new SecondaryButton(ViewEventViewModel.CLOSE_LABEL);
 
     private IntConsumer joinAction;
     private IntConsumer leaveAction;
+    private IntConsumer deleteAction;
+    private BooleanSupplier deleteConfirmation = this::askToConfirmDelete;
     private Runnable closeAction = () -> { };
 
     /**
@@ -75,6 +84,11 @@ public class EventView extends JPanel implements PropertyChangeListener {
         add(buildCard(), BorderLayout.CENTER);
 
         attendButton.addActionListener(event -> run(attendAction()));
+        deleteButton.addActionListener(event -> {
+            if (deleteAction != null && deleteConfirmation.getAsBoolean()) {
+                run(deleteAction);
+            }
+        });
         closeButton.addActionListener(event -> closeAction.run());
         refresh();
     }
@@ -109,6 +123,7 @@ public class EventView extends JPanel implements PropertyChangeListener {
     private JPanel buildButtons() {
         final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
         buttons.setOpaque(false);
+        buttons.add(deleteButton);
         buttons.add(attendButton);
         buttons.add(closeButton);
         buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -198,6 +213,32 @@ public class EventView extends JPanel implements PropertyChangeListener {
     }
 
     /**
+     * Sets what happens when the author confirms deleting the event.
+     *
+     * @param action receives the id of the event shown; null leaves Delete disabled
+     */
+    public void setDeleteAction(IntConsumer action) {
+        deleteAction = action;
+        refresh();
+    }
+
+    /**
+     * Replaces the question put to the user before an event is deleted. A test hands in an
+     * answer, because a question box cannot be shown without a display.
+     *
+     * @param confirmation returns true if the user agreed to delete the event
+     */
+    void setDeleteConfirmation(BooleanSupplier confirmation) {
+        deleteConfirmation = confirmation;
+    }
+
+    private boolean askToConfirmDelete() {
+        return JOptionPane.showConfirmDialog(this, ViewEventViewModel.DELETE_CONFIRM_MESSAGE,
+                ViewEventViewModel.DELETE_CONFIRM_TITLE, JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    }
+
+    /**
      * Sets what happens when the user presses Close.
      *
      * @param action what to do; the view does not know how it is being shown
@@ -224,6 +265,9 @@ public class EventView extends JPanel implements PropertyChangeListener {
         attendButton.setText(state.isAttending()
                 ? ViewEventViewModel.LEAVE_LABEL : ViewEventViewModel.JOIN_LABEL);
         attendButton.setEnabled(attendAction() != null);
+
+        deleteButton.setVisible(state.isAuthor());
+        deleteButton.setEnabled(deleteAction != null);
     }
 
     @Override
@@ -233,6 +277,10 @@ public class EventView extends JPanel implements PropertyChangeListener {
 
     void pressAttend() {
         attendButton.doClick();
+    }
+
+    void pressDelete() {
+        deleteButton.doClick();
     }
 
     void pressClose() {
@@ -277,5 +325,13 @@ public class EventView extends JPanel implements PropertyChangeListener {
 
     boolean isAttendEnabled() {
         return attendButton.isEnabled();
+    }
+
+    boolean isDeleteShown() {
+        return deleteButton.isVisible();
+    }
+
+    boolean isDeleteEnabled() {
+        return deleteButton.isEnabled();
     }
 }

@@ -24,6 +24,10 @@ public class ViewEventViewModel extends ViewModel<ViewEventState> {
     /** What the attend button says while the user is attending. */
     public static final String LEAVE_LABEL = "Leave";
     public static final String CLOSE_LABEL = "Close";
+    /** What the delete button says; it shows only to the author of the event. */
+    public static final String DELETE_LABEL = "Delete event";
+    public static final String DELETE_CONFIRM_TITLE = "Delete event";
+    public static final String DELETE_CONFIRM_MESSAGE = "Delete this event for everyone? This cannot be undone.";
 
     public ViewEventViewModel() {
         super(VIEW_NAME);
