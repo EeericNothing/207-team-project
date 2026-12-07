@@ -52,6 +52,9 @@ import interface_adapter.view_calendar.CalendarViewModel;
 import interface_adapter.view_calendar.CalendarState;
 import interface_adapter.view_calendar.ViewCalendarController;
 import interface_adapter.view_calendar.ViewCalendarPresenter;
+import interface_adapter.view_event.ViewEventController;
+import interface_adapter.view_event.ViewEventPresenter;
+import interface_adapter.view_event.ViewEventViewModel;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.DataAccessException;
 import use_case.PasswordHasher;
@@ -80,7 +83,12 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_calendar.ViewCalendarInputBoundary;
 import use_case.view_calendar.ViewCalendarInteractor;
 import use_case.view_calendar.ViewCalendarOutputBoundary;
+import use_case.view_event.ViewEventDataAccessInterface;
+import use_case.view_event.ViewEventInputBoundary;
+import use_case.view_event.ViewEventInteractor;
+import use_case.view_event.ViewEventOutputBoundary;
 import view.CalendarView;
+import view.EventDialog;
 import view.JoinCalendarDialog;
 import view.LoggedInView;
 import view.LoginView;
@@ -143,11 +151,15 @@ public class AppBuilder {
     private final AddEventDataAccessInterface addEventDataAccess;
     private final MemberCalendarsDataAccessInterface memberCalendarsDataAccess;
 
+    /** Where Event View reads from; null when Supabase is configured, until that adapter exists. */
+    private final ViewEventDataAccessInterface viewEventDataAccess;
+
     /** The sample data, only when Supabase is not configured; null otherwise. */
     private final InMemoryCalendarDataAccessObject demoCalendarStore;
     private CalendarView calendarView;
     private CalendarViewModel calendarViewModel;
     private ViewCalendarController viewCalendarController;
+    private ViewEventViewModel viewEventViewModel;
 
     /**
      * Chooses where accounts are stored and prepares the window.
@@ -174,6 +186,7 @@ public class AppBuilder {
             // The same Supabase adapter stores and loads calendar events.
             addEventDataAccess = supabaseCalendars;
             memberCalendarsDataAccess = supabaseCalendars;
+            viewEventDataAccess = null;
             demoCalendarStore = null;
         }
         else {
@@ -189,6 +202,7 @@ public class AppBuilder {
             joinCalendarDataAccess = demo;
             addEventDataAccess = demo;
             memberCalendarsDataAccess = userId -> List.of();
+            viewEventDataAccess = demo;
             demoCalendarStore = demo;
         }
 
@@ -330,6 +344,40 @@ public class AppBuilder {
                 new AddEventController(addEventInteractor)
         );
 
+        return this;
+    }
+
+    /**
+     * Wires the Event View use case: clicking an event on the calendar opens it in a dialog, and a
+     * calendar that is found to be out of date reloads itself. The Calendar View use case has to
+     * have been wired first.
+     *
+     * <p>Without a data access for Event View (Supabase is configured and has no adapter for it
+     * yet) a click says so on the calendar instead of opening anything.</p>
+     *
+     * @return this builder
+     */
+    public AppBuilder addViewEventUseCase() {
+        viewEventViewModel = new ViewEventViewModel();
+        new EventDialog(calendarView, viewEventViewModel);
+        calendarView.setRefreshAction(
+                () -> viewCalendarController.execute(calendarViewModel.getState().getCalendarId()));
+
+        if (viewEventDataAccess == null) {
+            calendarView.addEventSelectionListener(eventId -> {
+                calendarViewModel.getState().setErrorMessage("Event details are not available yet.");
+                calendarViewModel.firePropertyChanged();
+            });
+            return this;
+        }
+
+        final ViewEventOutputBoundary viewEventPresenter =
+                new ViewEventPresenter(viewEventViewModel, calendarViewModel);
+        final ViewEventInputBoundary viewEventInteractor =
+                new ViewEventInteractor(viewEventDataAccess, currentUserDataAccess, viewEventPresenter);
+        final ViewEventController viewEventController = new ViewEventController(viewEventInteractor);
+        calendarView.addEventSelectionListener(eventId ->
+                viewEventController.execute(eventId, calendarViewModel.getState().getCalendarId()));
         return this;
     }
 
