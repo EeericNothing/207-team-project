@@ -14,6 +14,7 @@ public class CalendarState {
     private List<String> memberNames = new ArrayList<>();
     private String errorMessage;
     private boolean eventCreationSucceeded;
+    private boolean refreshRequested;
 
     public int getCalendarId() {
         return calendarId;
@@ -66,5 +67,19 @@ public class CalendarState {
 
     public void setEventCreationSucceeded(boolean eventCreationSucceeded) {
         this.eventCreationSucceeded = eventCreationSucceeded;
+    }
+
+    /**
+     * Returns whether the calendar on screen is known to be out of date and should be
+     * opened again, for example because an event the user clicked has been deleted.
+     *
+     * @return true if the calendar should reload itself
+     */
+    public boolean isRefreshRequested() {
+        return refreshRequested;
+    }
+
+    public void setRefreshRequested(boolean refreshRequested) {
+        this.refreshRequested = refreshRequested;
     }
 }
