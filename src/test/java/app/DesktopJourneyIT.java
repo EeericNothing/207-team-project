@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dialog;
+import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Robot;
@@ -138,6 +139,16 @@ class DesktopJourneyIT {
         await(() -> filter().getState().isActive());
         final int slot = (LocalDate.now().getDayOfWeek().getValue() - 1) * 48 + 18;
         assertEquals(1, edt(() -> filter().getState().getFreeCounts()[slot]));
+        click(FilterAvailabilityViewModel.ALL_FREE_OPTION_LABEL);
+        assertEquals(0, edt(() -> filter().getState().getFreeCounts()[slot]));
+        click("Filter");
+        click(alice);
+        assertEquals(1, edt(() -> filter().getState().getSelectedMemberIds().size()));
+        assertEquals(1, edt(() -> filter().getState().getFreeCounts()[slot]));
+        click("Filter");
+        click("Clear availability filter");
+        assertFalse(edt(() -> filter().getState().isActive()));
+        click("Filter");
         robot.keyPress(KeyEvent.VK_ESCAPE);
         robot.keyRelease(KeyEvent.VK_ESCAPE);
         screenshot("02-member-filter");
@@ -304,6 +315,12 @@ class DesktopJourneyIT {
 
     private void type(JTextField field, String value) throws Exception {
         click(field);
+        await(field::isFocusOwner);
+        robot.delay(150);
+        if (!edt(field::isFocusOwner)) {
+            click(field);
+            await(field::isFocusOwner);
+        }
         robot.keyPress(KeyEvent.VK_CONTROL);
         robot.keyPress(KeyEvent.VK_A);
         robot.keyRelease(KeyEvent.VK_A);
@@ -322,7 +339,8 @@ class DesktopJourneyIT {
             }
         }
         robot.waitForIdle();
-        assertEquals(value, edt(field::getText), "Keyboard input during " + step);
+        assertEquals(value, edt(field::getText), "Keyboard input during " + step + "; focus owner: "
+                + edt(() -> KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
     }
 
     private Window dialog(String title) throws Exception {

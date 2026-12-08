@@ -46,6 +46,16 @@ entire PR against main, not just the availability packages:
   a deliberately rejected attendance insert, and denied password updates.
 - CI installs both the complete schema and the incremental upgrades before
   running these journeys, checking that repeated function definitions work.
+- The same database job runs `DesktopJourneyIT` under Xvfb with real Swing
+  windows and `java.awt.Robot` mouse/keyboard input. Two accounts use signup,
+  login/logout, calendar creation/joining/leaving, availability save/cancel and
+  reload, filtering, event creation/viewing/editing/cancellation/deletion,
+  attendance, and My Calendar. Application controllers and storage adapters are
+  composed by the production builder. A loopback proxy only translates the
+  normal Supabase `/rest/v1` prefix to the disposable PostgREST service.
+- The `desktop-journey` workflow artifact contains screenshots and test reports,
+  including the last visible state if the desktop journey fails. This is an
+  automated desktop walkthrough, not a claim of manual testing on every OS.
 
 The PR's checks provide the authoritative result for each commit:
 [PR #33](https://github.com/EeericNothing/207-team-project/pull/33/checks).

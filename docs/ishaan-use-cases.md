@@ -83,6 +83,14 @@ Java HTTP client, PostgREST, and PostgreSQL using the application's `anon` role.
 Additional journeys check concurrent joins, stale edits, rollback, and column
 permissions. `ProjectJourneyIT` refuses non-localhost servers.
 
+`DesktopJourneyIT` additionally operates the real windows with mouse and keyboard
+input against that disposable database. It exercises availability save/cancel,
+reopening persisted selections, the filter menu, event occupancy, and the rest
+of the fifteen-use-case journey across two accounts. CI saves screenshots and
+reports in the `desktop-journey` artifact. The graphical journey runs separately
+under Xvfb, with `-Djava.awt.headless=false`; it is not part of the headless unit
+suite.
+
 On a sandbox that forbids opening loopback sockets, the existing
 `SupabaseClientTest` server tests cannot run locally. For that environment only:
 
