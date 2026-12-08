@@ -86,6 +86,27 @@ departure. All checks passed; the transaction was rolled back. The original
 fixture records persisted, and no emails were sent. Identity sequences may
 advance during a rolled-back verification, which does not affect existing IDs.
 
+## Email configuration status
+
+A sending-only Resend API key is stored in the ignored local `config.properties`,
+with file permissions `0600`. No secret is committed to the repository.
+The sender is currently `Overlap <onboarding@resend.dev>`.
+
+The connected Resend service accepted a simulated message to `delivered@resend.dev`
+and subsequently reported it delivered. This checks the provider connection;
+it is not evidence of delivery to a person's inbox or of a desktop-originated
+live HTTP request. The Java transport's request and failure contracts are covered
+by the test suite.
+
+The included `resend.dev` sender is test-only. Resend permits real delivery from
+it only to the email address associated with the Resend account. Sending event
+notifications to other attendees requires verifying a domain the team controls
+and changing `email.from` to an address on that domain. See the
+[official sender-domain restriction](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain).
+No domain is currently verified in the connected account; no domain was purchased.
+Verifying an existing domain fits the account's free plan, but its name and DNS
+access must be available before the records can be configured.
+
 ## Remaining operating limits
 
 The team's prototype uses its own account IDs and plaintext password adapter,

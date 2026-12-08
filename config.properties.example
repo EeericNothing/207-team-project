@@ -17,4 +17,6 @@ supabase.key=YOUR-PUBLISHABLE-KEY
 # If omitted, event notifications record delivery failures to data/notification-failures.jsonl
 # without preventing event updates or cancellations.
 email.resend.key=
+# onboarding@resend.dev is test-only and cannot notify arbitrary attendees.
+# For normal attendee delivery, verify a domain and use an address on that domain.
 email.from=
