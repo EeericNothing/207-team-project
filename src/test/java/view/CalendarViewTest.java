@@ -1,6 +1,7 @@
 package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -158,6 +159,58 @@ class CalendarViewTest {
         view.pressLogOut();
 
         assertEquals(1, presses[0]);
+    }
+
+    @Test
+    void aRequestedRefreshRunsTheRefreshActionOnceAndClearsTheRequest() {
+        final int[] refreshes = {0};
+        view.setRefreshAction(() -> refreshes[0]++);
+        viewModel.getState().setRefreshRequested(true);
+
+        viewModel.firePropertyChanged();
+        viewModel.firePropertyChanged();
+
+        assertEquals(1, refreshes[0]);
+        assertFalse(viewModel.getState().isRefreshRequested());
+    }
+
+    @Test
+    void aStateWithoutARefreshRequestDoesNotRefresh() {
+        final int[] refreshes = {0};
+        view.setRefreshAction(() -> refreshes[0]++);
+
+        showEvents(10, item(1, "Standup", MONDAY_9AM, MONDAY_9AM.plusHours(1)));
+
+        assertEquals(0, refreshes[0]);
+    }
+
+    @Test
+    void theMessageThatExplainedARefreshStaysOnScreenAfterTheReload() {
+        view.setRefreshAction(() -> {
+            viewModel.getState().setErrorMessage(null);
+            viewModel.firePropertyChanged();
+        });
+        viewModel.getState().setErrorMessage("That event no longer exists. The calendar will refresh.");
+        viewModel.getState().setRefreshRequested(true);
+
+        viewModel.firePropertyChanged();
+
+        assertEquals("That event no longer exists. The calendar will refresh.", view.getStatusText());
+    }
+
+    @Test
+    void aReloadThatFailsDoesNotAskForAnotherReload() {
+        final int[] refreshes = {0};
+        view.setRefreshAction(() -> {
+            refreshes[0]++;
+            viewModel.getState().setErrorMessage("Could not load the calendar. Please try again.");
+            viewModel.firePropertyChanged();
+        });
+        viewModel.getState().setRefreshRequested(true);
+
+        viewModel.firePropertyChanged();
+
+        assertEquals(1, refreshes[0]);
     }
 
     private void showEvents(int calendarId, CalendarEventItem... items) {

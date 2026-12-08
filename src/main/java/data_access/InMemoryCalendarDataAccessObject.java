@@ -18,17 +18,19 @@ import use_case.leave_calendar.LeaveCalendarDataAccessInterface;
 import use_case.add_event.AddEventDataAccessInterface;
 import use_case.DataAccessException;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_event.ViewEventDataAccessInterface;
 
 /**
  * Keeps calendars, events and usernames in memory for the lifetime of the program.
  *
- * <p>The Calendar View tests run against this, and the app can use it with seed data
+ * <p>The Calendar View and Event View tests run against this, and the app can use it with seed data
  * to demo the calendar screen before the Supabase version exists. The two are meant to
  * be interchangeable: an interactor cannot tell which one it was given.</p>
  */
 public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface,
         CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface, AddEventDataAccessInterface,
-        LeaveCalendarDataAccessInterface {
+        LeaveCalendarDataAccessInterface,
+        ViewEventDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
     private final Map<Integer, Event> events = new HashMap<>();
@@ -173,6 +175,11 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
     @Override
     public SharedCalendar getCalendar(int calendarId) {
         return calendars.get(calendarId);
+    }
+
+    @Override
+    public Event getEvent(int eventId) {
+        return events.get(eventId);
     }
 
     @Override

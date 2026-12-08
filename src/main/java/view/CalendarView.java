@@ -82,6 +82,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private Runnable showCreateDialog = () -> { };
     private Runnable showJoinDialog = () -> { };
     private IntConsumer leaveCalendar;
+    private Runnable refreshAction = () -> { };
 
     private WeekWindow week;
     private Integer shownCalendarId;
@@ -528,6 +529,15 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         weekGrid.addEventSelectionListener(listener);
     }
 
+    /**
+     * Sets what happens when the state says the calendar on show is out of date.
+     *
+     * @param action reloads the calendar on show; the screen does not know how
+     */
+    public void setRefreshAction(Runnable action) {
+        refreshAction = action;
+    }
+
     public void setAddEventController(AddEventController controller) {
         this.addEventController = controller;
     }
@@ -624,6 +634,23 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         }
 
         statusLabel.setText(state.getErrorMessage() == null ? " " : state.getErrorMessage());
+        refreshIfRequested(state);
+    }
+
+    /**
+     * Reloads the calendar once if the state asks for it. The request is taken off the state
+     * first, so a reload that fails cannot ask for itself again, and the message that explained
+     * the reload is put back afterwards because a successful reload clears it.
+     */
+    private void refreshIfRequested(CalendarState state) {
+        if (state.isRefreshRequested()) {
+            state.setRefreshRequested(false);
+            final String message = state.getErrorMessage();
+            refreshAction.run();
+            if (message != null) {
+                statusLabel.setText(message);
+            }
+        }
     }
 
     void pressLogOut() {

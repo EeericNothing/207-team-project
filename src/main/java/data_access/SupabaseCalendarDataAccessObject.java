@@ -30,6 +30,7 @@ import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.leave_calendar.LeaveCalendarDataAccessInterface;
 import use_case.view_calendar.MemberCalendarsDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_event.ViewEventDataAccessInterface;
 
 /**
  * Keeps shared calendars and their events in the project's Supabase database.
@@ -54,7 +55,7 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
         JoinCalendarDataAccessInterface, LeaveCalendarDataAccessInterface, ViewCalendarDataAccessInterface,
         AddEventDataAccessInterface, MemberCalendarsDataAccessInterface,
         JoinEventDataAccessInterface, LeaveEventDataAccessInterface,
-        ModifyEventDataAccessInterface, DeleteEventDataAccessInterface {
+        ModifyEventDataAccessInterface, DeleteEventDataAccessInterface, ViewEventDataAccessInterface {
 
     private static final String CALENDARS = "shared_calendars";
     private static final String MEMBERSHIPS = "calendar_memberships";
@@ -260,6 +261,16 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
         final Event stored = event.withId(assignedId);
         storeAttendees(stored);
         return stored;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The same single request as {@link #get(int)}, with the attendees embedded.</p>
+     */
+    @Override
+    public Event getEvent(int eventId) {
+        return get(eventId);
     }
 
     @Override
