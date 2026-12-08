@@ -68,7 +68,7 @@ public class Event {
     }
 
     public Set<Integer> getAttendeeIDs() {
-        return attendeeIDs;
+        return Set.copyOf(attendeeIDs);
     }
 
     /**
