@@ -65,4 +65,42 @@ class InMemoryCalendarDataAccessObjectTest {
 
         assertEquals(Map.of(1, "alice"), store.getUsernames(Set.of(1, 9)));
     }
+
+    @Test
+    void getFindsAStoredEventOrReturnsNull() {
+        final Event event = storedEvent(3);
+
+        assertSame(event, store.get(3));
+        assertNull(store.get(4));
+    }
+
+    @Test
+    void updateStoresTheChangedAttendees() {
+        final Event event = storedEvent(3);
+        final User bob = new CommonUserFactory().createStored(2, "bob", "bob@example.com", "pw");
+        event.joinEvent(bob);
+
+        store.update(event);
+
+        assertEquals(Set.of(1, 2), store.getEvent(3).getAttendeeIDs());
+    }
+
+    @Test
+    void deleteRemovesTheEventFromStorageAndFromItsCalendar() {
+        final SharedCalendar calendar = new SharedCalendar(5, "Team", "pw", Set.of(1), List.of(3, 4));
+        store.saveCalendar(calendar);
+        storedEvent(3);
+
+        store.delete(3);
+
+        assertNull(store.get(3));
+        assertEquals(List.of(4), calendar.getEventIDs());
+    }
+
+    private Event storedEvent(int id) {
+        final LocalDateTime start = LocalDateTime.of(2026, 11, 24, 10, 0);
+        final Event event = new Event(id, "Demo", "", new TimeSlot(start, start.plusHours(1)), author.getId());
+        store.saveEvent(event);
+        return event;
+    }
 }

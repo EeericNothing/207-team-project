@@ -70,12 +70,55 @@ class EventDialogTest {
     }
 
     @Test
+    void aChangeWhileTheDialogIsShowingRedrawsItInsteadOfOpeningASecondWindow() {
+        final ReentrantDialog reentrant = new ReentrantDialog(viewModel);
+        viewModel.getState().setOpen(true);
+
+        viewModel.firePropertyChanged();
+
+        assertEquals(1, reentrant.shown);
+    }
+
+    @Test
+    void theDialogOpensAgainOnceItHasBeenClosed() {
+        final ReentrantDialog reentrant = new ReentrantDialog(viewModel);
+        viewModel.getState().setOpen(true);
+        viewModel.firePropertyChanged();
+
+        viewModel.getState().setOpen(true);
+        viewModel.firePropertyChanged();
+
+        assertEquals(2, reentrant.shown);
+    }
+
+    @Test
     void aFailedOpenLeavesTheDialogClosed() {
         viewModel.getState().setOpen(false);
 
         viewModel.firePropertyChanged();
 
         assertEquals(0, dialog.shown);
+    }
+
+    /**
+     * A dialog whose window, while it is showing, hears the state change again, as happens when
+     * the user joins or leaves from inside it.
+     */
+    private static final class ReentrantDialog extends EventDialog {
+
+        private final ViewEventViewModel viewModel;
+        private int shown;
+
+        private ReentrantDialog(ViewEventViewModel viewModel) {
+            super(new JPanel(), viewModel);
+            this.viewModel = viewModel;
+        }
+
+        @Override
+        void showModal() {
+            shown++;
+            viewModel.firePropertyChanged();
+        }
     }
 
     /**

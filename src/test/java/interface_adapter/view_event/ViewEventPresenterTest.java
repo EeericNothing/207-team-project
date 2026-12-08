@@ -50,6 +50,8 @@ class ViewEventPresenterTest {
         assertEquals("Daily sync", state.getDescription());
         assertEquals("Mon Nov 23, 09:00", state.getStartText());
         assertEquals("Mon Nov 23, 10:30", state.getEndText());
+        assertEquals(MONDAY_9AM, state.getStart());
+        assertEquals(MONDAY_9AM.plusMinutes(90), state.getEnd());
         assertEquals("alice", state.getAuthorName());
         assertEquals(List.of("alice", "Bob"), state.getAttendeeNames());
         assertEquals("alice, Bob", state.getAttendeesText());
@@ -79,19 +81,21 @@ class ViewEventPresenterTest {
     }
 
     @Test
-    void joinShowsOnlyWhenNotAttending() {
+    void successTellsTheDialogWhetherTheUserIsAttending() {
         presenter.prepareSuccessView(output(MONDAY_9AM, MONDAY_9AM.plusHours(1), List.of("Bob"), false));
+        assertFalse(viewEventViewModel.getState().isAttending());
 
-        assertTrue(viewEventViewModel.getState().isJoinVisible());
-        assertFalse(viewEventViewModel.getState().isLeaveVisible());
+        presenter.prepareSuccessView(output(MONDAY_9AM, MONDAY_9AM.plusHours(1), List.of("Bob"), true));
+        assertTrue(viewEventViewModel.getState().isAttending());
     }
 
     @Test
-    void leaveShowsOnlyWhenAttending() {
+    void successClearsTheReasonAnEarlierJoinOrLeaveFailed() {
+        viewEventViewModel.getState().setErrorMessage("You are already attending this event.");
+
         presenter.prepareSuccessView(output(MONDAY_9AM, MONDAY_9AM.plusHours(1), List.of("Bob"), true));
 
-        assertFalse(viewEventViewModel.getState().isJoinVisible());
-        assertTrue(viewEventViewModel.getState().isLeaveVisible());
+        assertEquals("", viewEventViewModel.getState().getErrorMessage());
     }
 
     @Test
@@ -164,8 +168,6 @@ class ViewEventPresenterTest {
         assertEquals("No attendees yet", state.getAttendeesText());
         assertFalse(state.isAttending());
         assertFalse(state.isAuthor());
-        assertTrue(state.isJoinVisible());
-        assertFalse(state.isLeaveVisible());
     }
 
     @Test
