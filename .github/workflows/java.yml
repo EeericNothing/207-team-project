@@ -65,6 +65,16 @@ jobs:
           exit 1
       - name: Verify all user journeys, concurrency and rollback over HTTP
         run: mvn --batch-mode -Dtest=ProjectJourneyIT -Doverlap.integration.url=http://127.0.0.1:3000 test
+      - name: Use the real desktop windows with mouse and keyboard input
+        run: xvfb-run -a -s '-screen 0 1600x1200x24' mvn --batch-mode -Djava.awt.headless=false -Dtest=DesktopJourneyIT -Doverlap.integration.url=http://127.0.0.1:3000 test
+      - name: Save desktop screenshots and journey reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-journey
+          path: |
+            target/desktop-journey/
+            target/surefire-reports/
       - name: REST server diagnostics
         if: failure()
         run: docker logs overlap-rest
