@@ -483,6 +483,10 @@ shared calendar on success or updates the dialog's view model with an error.
 
 ![Join Calendar UML class diagram](docs/join-calendar-uml.png)
 
+### Sequence Diagrams
+#### Use Case 6: Join Calendar
+![Join Calendar sequence diagram](docs/join-calendar-sequence.svg)
+
 ---
 ## How to Run
 
