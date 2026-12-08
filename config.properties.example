@@ -12,9 +12,3 @@
 
 supabase.url=https://YOUR-PROJECT-REF.supabase.co
 supabase.key=YOUR-PUBLISHABLE-KEY
-
-# Optional (Use Case 16): Resend email API key and verified sender address.
-# If omitted, event notifications record delivery failures to data/notification-failures.jsonl
-# without preventing event updates or cancellations.
-email.resend.key=
-email.from=

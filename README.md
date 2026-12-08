@@ -1,19 +1,3 @@
-# Team Project
-
-Please keep this up-to-date with information about your project throughout the term.
-
-The readme should include information such as:
-- a summary of what your application is all about
-- a list of the user stories, along with who is responsible for each one
-- information about the API(s) that your project uses 
-- screenshots or animations demonstrating current functionality
-
-By keeping this README up-to-date,
-your team will find it easier to prepare for the final presentation
-at the end of the term.
-
-Calender and Scheduling App:
-
 # Project Name: Overlap
 ## Team Information
 ### Team Members
@@ -24,9 +8,9 @@ Calender and Scheduling App:
 - Ishaan Kelkar
 ---
 ## Project Description
-### Domain
-[Project description]
-A calendar app that allows you to schedule events with other people, and filter for availability
+Overlap is a Java Swing calendar app for coordinating group events. Members
+record their free time, share calendars, manage attendance, and compare availability
+to find a time to meet. Supabase stores shared accounts, calendars, events, and availability.
 ---
 ## User Stories
 ### User Story 1
@@ -40,7 +24,7 @@ As a calendar member, I want to create, edit, or cancel events I organize and jo
 ### User Story 5
 As a user, I want to mark when I’m free and update my availability so my group can plan around my schedule.
 ### User Story 6
-As an event attendee, I want an email when an event I’m attending changes or is cancelled so I can adjust my plans.
+As a calendar member, I want to compare selected members’ free time, excluding events they attend, so I can find a time when our group can meet.
 
 ---
 ## Use Cases
@@ -61,7 +45,7 @@ Main success scenario:
 4. The system verifies that the email address has the form of a real address.
 5. The system verifies that no account with that email address exists.
 6. The system verifies that the two passwords match.
-7. The system creates the account, records the email address it will use to reach the user, and stores it.
+7. The system creates the account, records the account email address, and stores it.
 8. The system confirms the account was created and takes the user to the log-in screen.
 
 Extensions / failure flows
@@ -75,7 +59,7 @@ Extensions / failure flows
 
 Postconditions
 
-- Success: an account exists with an email address recorded for it, and it persists across restarts of the program; the user is not yet logged in.
+- Success: an account exists with its email address recorded; the user is not yet logged in. Accounts persist across restarts when Supabase is configured. Demo accounts last for the current process.
 - Failure: no account is created and no partial data is stored.
 
 
@@ -126,45 +110,44 @@ Main success scenario
 
 Extensions / failure flows
 
-- 2a. Unsaved changes exist: The system saves them before clearing the current user, so no work is lost.
+- Availability edits require an explicit Save or Cancel before returning to the calendar. Logout clears session drafts and filter state; it does not silently save a draft.
 
 Postconditions
 - No current user is set, and no other user’s data is visible on screen.
 
 ### Use Case 4: Set Up Own Availability
+
 Primary actor: Logged-in user
 
-Goal: Record the times the user is free, so that the rest of the group can plan events around them.
+Goal: Record free time for group scheduling without changing existing events.
 
-Preconditions: The user is logged in and is viewing their own calendar.
+Preconditions: The user is logged in and can open the calendar screen.
 
-Trigger: The user chooses to edit their availability.
+Trigger: The user selects **Edit availability** for the displayed week.
 
 Main success scenario:
 
-1. The user opens their own availability for a chosen period.
-2. The system shows the period as a grid of time slots, with the slots the user has already recorded as free shown as selected.
-3. The user marks the times they are free by selecting slots on the grid, either one slot at a time or by dragging across a range of slots.
-4. The system shows each slot as free as soon as it is selected, so the user can see the result while selecting.
-5. The user unselects slots they no longer want to be free, in the same way.
-6. The user repeats steps 3-5 until the grid matches when they are actually free.
-7. The user confirms the changes.
-8. The system saves the updated availability and confirms that it was saved.
-9. The user's availability is now visible to the other members of their calendar.
+1. The system loads the user's saved availability and attended-event markers for the seven-day period.
+2. The editor shows a grid of half-hour cells with saved free time selected.
+3. The user clicks cells to toggle them or drags a rectangular range to mark it free or busy. The preview updates immediately.
+4. If a gesture changes an occupied cell, the system asks whether to keep or undo the entire gesture. Events remain unchanged.
+5. The user selects **Save**. The system rechecks event conflicts and asks for confirmation when necessary.
+6. The system saves only this period, preserving free time outside it and merging adjacent or overlapping intervals.
+7. The system confirms the save. Returning to the calendar refreshes the availability filter.
 
 Extensions / failure flows:
 
-- 3a. The user drags across slots that are already selected: The system treats the whole dragged range as free, so the same free time is never recorded twice.
-- 3b. The user drags past the edge of the period shown: The selection stops at the last slot of the period, and no time outside it is recorded.
-- 3c. The user selects a slot at which they are already attending an event: The system warns the user that they are marking themselves free during an event they joined, and lets the user either keep or undo the selection.
-- 5a. The user unselects a slot at which they are attending an event: The system warns that the event falls outside their availability, and the event itself is left unchanged.
-- 7a. The user cancels instead of confirming: The system discards the changes and the previously saved availability stays in effect.
-- 8a. The availability cannot be saved (e.g. the service is unreachable): The system reports that the change was not saved, leaves the grid as the user left it so nothing has to be selected again, and the previously saved availability stays in effect.
+- Repeated selections never duplicate free time. A drag beyond the grid stops at its boundary.
+- **Cancel changes** restores the loaded snapshot without writing. Returning with a draft requires Save or Cancel.
+- A failed load disables editing and saving until **Reload** succeeds, preventing an unread schedule from being overwritten.
+- A failed save preserves both the draft on screen and the previously confirmed schedule, allowing retry.
+- A missing session or invalid period produces an error without changing storage.
 
 Postconditions:
 
-- Success: The user's availability is stored, persists across restarts of the program, and is what other members see when they look for a time to meet.
-- Failure: The user's previously saved availability is unchanged.
+- Success: the user's saved free time matches the confirmed grid for this period; other periods and all events remain unchanged.
+- Availability persists in Supabase, or in username-keyed local JSON in demo mode. Demo accounts themselves are not persisted.
+- Cancel or a rejected write leaves the previously saved schedule unchanged. Logout clears the editor's draft and markers.
 
 ### Use Case 5: Create Calendar
 
@@ -427,82 +410,48 @@ Postconditions:
 - The user is no longer in the list participants of the event. 
 - The event is no longer in the list of event the user is participating in. 
 
-### Use Case 15: Filter Calendars to see user availability
+### Use Case 15: Filter Calendars to See User Availability
 
-Primary actor: Logged-in user
+Primary actor: Logged-in member of a shared calendar
 
-Goal: The filter shows the availabilities of a user or users depending on what filters are applied.
+Goal: Find meeting times for selected calendar members.
 
-Preconditions: The user is logged in and is viewing a calendar they belong to.
-
-Trigger: The user selects a drop down menu and clicks the filters they want to apply.
+Trigger: The user selects **Filter** on a shared calendar.
 
 Main success scenario:
 
-1. The user selects the filter button at the top of the calendar.
-2. The user selects the filters (people) whose availabilities they want to see.
-3. The system updates the calendar to show the heat map for the availabilities of the users in the filter.
+1. The user selects members and optionally **Only when everyone is free**.
+2. The system verifies that the viewer and selected users belong to the calendar.
+3. For each selected member, the system loads saved free time and subtracts events they attend across all calendars.
+4. The weekly heat map shows how many selected members are free in each half-hour cell and identifies them. Each person is counted once, and a cell is free only when its whole interval is available.
+5. In everyone-free mode, only cells free for every selected member are highlighted.
+6. The system recomputes the overlay when the week, calendar, events, or saved availability changes.
 
 Extensions / failure flows:
 
-- 2a. Adding additional filters on top of those of people.
+- The initial selection includes all members. Explicitly selecting nobody shows no free people; it does not select everyone.
+- **Clear availability filter** removes the overlay without changing any schedules.
+- Invalid membership or a failed read clears stale results and displays an error without writing data.
+- Leaving the calendar or logging out clears the previous calendar's filter state.
 
-Postconditions:
-
-- The filters that the user selects are applied to the calendar so the user can see the desired availabilities.
-
-### Use Case 16: Notify When Event Details Change
-
-Primary actor: Attendee of an event
-
-Supporting actor: The email service
-
-Goal: Find out that an event the user joined has changed or been cancelled, without having to open the app and check.
-
-Preconditions: The event exists and has at least one attendee other than the person making the change. Every account has an email address recorded.
-
-Trigger: Someone changes the details of an event, or the owner of an event leaves it.
-
-Main success scenario (details changed):
-
-1. A user changes the details of an event.
-2. The system saves the change.
-3. The system determines who is attending the event.
-4. The system leaves out the user who made the change, since they already know about it.
-5. The system sends every remaining attendee an email saying that "event name" details have been changed, and to check the app to see the changes.
-6. The attendee receives the email and opens the app to see what is different.
-
-Alternate flow (event cancelled):
-
-1. The owner of an event leaves it.
-2. The event is cancelled, as an event cannot exist without its owner.
-3. The system determines who was attending the event.
-4. The system leaves out the owner.
-5. The system sends every remaining attendee an email saying that "event name" has been cancelled.
-6. The attendee receives the email and knows the event is no longer happening.
-
-Extensions / failure flows:
-
-- 1a. The same event is changed several times in a row: Each confirmed change sends its own email, so attendees are never told about a change they were not sent.
-- 3a. The event has no attendees other than the person who made the change: No email is sent, and the change still takes effect.
-- 5a. An attendee has no email address recorded: The remaining attendees are still emailed, and the system records that this attendee could not be notified.
-- 5b. The email service is unreachable: The change to the event, or its cancellation, stays in effect, and the system records that the attendees could not be notified. A failure to notify never undoes the change itself.
-
-Postconditions:
-
-- Success: Every attendee except the person who made the change has been sent an email about it. Sending the notification leaves the event, its attendees and everyone's availability unchanged.
-- Failure: The change or cancellation still stands, and the system has a record of which attendees could not be notified.
-
+Postconditions: the overlay reflects the selected members' effective free time. Filtering changes no availability, events, or attendance.
 
 ---
 ## Minimal Viable Product (MVP)
+
+The MVP comprises the fifteen use cases above. Ishaan owns availability editing
+and filtering (UC4 and UC15). Email notifications (former UC16) are out of scope;
+no email service, sender domain, or email API key is required. Account email
+addresses remain part of signup and uniqueness checks. Event changes appear
+when the calendar is refreshed or reopened.
+
 | Team Member | MVP Use Case |
 |-------------|--------------|
 | Eric | 5,6,7 |
 | Shawn | 9,10,11,12,14 |
 | Rocky | 8,13 |
 | Berk | 1,2,3 |
-| Ishaan | 4,15,16 |
+| Ishaan | 4,15 |
 ---
 ## Entities
 ### User: 
@@ -522,16 +471,24 @@ userIDs: Set<int>, eventIDs: ArrayList<int>)
 ## API Usage
 **API Name: Supabase** 
 
-**Documentation:** [https://supabase.com/docs]
+**Documentation:** [Supabase documentation](https://supabase.com/docs)
 
 **How it is used in the program: we are using supabase to store 
 information about our users and calendars**
 ---
 ## Design Diagrams
-### UML Class Diagram
-### Sequence Diagrams
+The [implementation notes](docs/ishaan-use-cases.md) describe the dependency boundaries and acceptance criteria.
 ---
 ## How to Run
+
+Ishaan's UC4 and UC15 implementation, acceptance criteria, architecture,
+configuration and verification instructions are documented in
+[Availability editing and filtering](docs/ishaan-use-cases.md).
+
+See the [whole-project integration review and database setup](docs/integration-review.md)
+for the complete verification path and shared Supabase upgrades.
+
+![Availability editor with saved free time and attended-event markers](docs/availability-editor.png)
 
 You need Java 11 or newer and Maven.
 

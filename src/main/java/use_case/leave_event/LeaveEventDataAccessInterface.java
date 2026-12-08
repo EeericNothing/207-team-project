@@ -5,7 +5,7 @@ import entity.Event;
 /**
  * What the leave-event use case needs from storage.
  */
-public interface LeaveEventDataAccessInterface {
+public interface LeaveEventDataAccessInterface extends use_case.EventCancellationDataAccessInterface {
 
     /**
      * Finds an event.
@@ -21,6 +21,16 @@ public interface LeaveEventDataAccessInterface {
      * @param event the event as it should now be stored
      */
     void update(Event event);
+
+    /**
+     * Removes only this attendee, preserving concurrent changes to the event.
+     *
+     * @param event locally updated event
+     * @param userId departing attendee
+     */
+    default void removeAttendee(Event event, int userId) {
+        update(event);
+    }
 
     /**
      * Removes an event.

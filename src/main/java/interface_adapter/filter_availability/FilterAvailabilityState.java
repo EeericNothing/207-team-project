@@ -76,7 +76,11 @@ public final class FilterAvailabilityState {
     }
 
     public void setFreeMembersBySlot(List<List<String>> freeMembersBySlot) {
-        this.freeMembersBySlot = freeMembersBySlot;
+        final java.util.ArrayList<List<String>> copy = new java.util.ArrayList<>();
+        for (List<String> names : freeMembersBySlot) {
+            copy.add(List.copyOf(names));
+        }
+        this.freeMembersBySlot = List.copyOf(copy);
     }
 
     public boolean isActive() {

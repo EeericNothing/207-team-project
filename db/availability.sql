@@ -9,4 +9,8 @@ alter table public.users
 drop policy if exists "update users" on public.users;
 create policy "update users" on public.users for update using (true) with check (true);
 
+-- Only availability can be patched by the app role. Do not open password/email updates.
+revoke update on public.users from anon, authenticated;
+grant update (availability) on public.users to anon, authenticated;
+notify pgrst, 'reload schema';
 commit;

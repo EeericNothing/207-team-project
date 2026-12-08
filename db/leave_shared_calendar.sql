@@ -10,6 +10,7 @@ security definer
 set search_path = ''
 as $$
 begin
+    perform pg_catalog.pg_advisory_xact_lock(207, p_calendar_id);
     -- Serialize departures with each other and with join_shared_calendar's FOR SHARE lock.
     perform id
     from public.shared_calendars

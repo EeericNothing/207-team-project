@@ -82,7 +82,7 @@ class SupabaseCalendarViewDataAccessTest {
         assertEquals("events", client.table);
         assertEquals(List.of(11), List.copyOf(client.values));
         assertEquals(2, client.calls);
-        assertEquals(List.of(11), events.stream().map(Event::getId).toList());
+        assertEquals(List.of(11), events.stream().map(Event::getId).collect(java.util.stream.Collectors.toList()));
     }
 
     @Test

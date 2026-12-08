@@ -66,7 +66,7 @@ public class JoinEventInteractor implements JoinEventInputBoundary {
         else {
             event.joinEvent(user);
             try {
-                eventDataAccess.update(event);
+                eventDataAccess.addAttendee(event, user.getId());
             }
             catch (DataAccessException exception) {
                 event.leaveEvent(user);

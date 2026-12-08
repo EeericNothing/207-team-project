@@ -9,7 +9,7 @@ import entity.UserFactory;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.logout.LogoutUserDataAccessInterface;
-import use_case.notify_event.NotifyEventUserDataAccessInterface;
+import use_case.set_availability.AvailabilityAccountDataAccessInterface;
 import use_case.signup.SignupUserDataAccessInterface;
 
 /**
@@ -25,7 +25,7 @@ import use_case.signup.SignupUserDataAccessInterface;
  */
 public class InMemoryUserDataAccessObject implements SignupUserDataAccessInterface,
         LoginUserDataAccessInterface, LogoutUserDataAccessInterface,
-        CurrentUserDataAccessInterface, NotifyEventUserDataAccessInterface {
+        CurrentUserDataAccessInterface, AvailabilityAccountDataAccessInterface {
 
     private static final int FIRST_ID = 1;
 

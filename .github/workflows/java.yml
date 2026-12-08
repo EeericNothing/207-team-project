@@ -1,0 +1,87 @@
+name: Java verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - run: mvn --batch-mode clean verify
+
+  database-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Install the complete schema in a disposable database
+        env:
+          PGPASSWORD: disposable-ci-password
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c 'create role anon nologin; create role authenticated nologin;'
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f db/schema.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f db/availability.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f db/leave_shared_calendar.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f db/event_operations.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f db/test_fixture.sql
+      - name: Start the real REST API with the app's anon database role
+        run: |
+          docker run -d --name overlap-rest --network host \
+            -e PGRST_DB_URI=postgres://postgres:disposable-ci-password@127.0.0.1:5432/postgres \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            postgrest/postgrest:v13.0.8
+          for attempt in {1..30}; do
+            if curl --fail --silent http://localhost:3000/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs overlap-rest
+          exit 1
+      - name: Verify all user journeys, concurrency and rollback over HTTP
+        run: mvn --batch-mode -Dtest=ProjectJourneyIT -Doverlap.integration.url=http://127.0.0.1:3000 test
+      - name: Use the real desktop windows with mouse and keyboard input
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends openbox
+          xvfb-run -a -s '-screen 0 1600x1200x24' sh -c '
+            mkdir -p target/desktop-journey
+            openbox --sm-disable > target/desktop-journey/window-manager.log 2>&1 &
+            mvn --batch-mode -Djava.awt.headless=false -Dtest=DesktopJourneyIT -Doverlap.integration.url=http://127.0.0.1:3000 test
+          '
+      - name: Save desktop screenshots and journey reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-journey
+          path: |
+            target/desktop-journey/
+            target/surefire-reports/
+      - name: REST server diagnostics
+        if: failure()
+        run: docker logs overlap-rest

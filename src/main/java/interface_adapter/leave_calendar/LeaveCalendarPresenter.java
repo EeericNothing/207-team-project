@@ -9,15 +9,22 @@ import use_case.leave_calendar.LeaveCalendarOutputBoundary;
  */
 public final class LeaveCalendarPresenter implements LeaveCalendarOutputBoundary {
     private final CalendarViewModel calendarViewModel;
+    private final Runnable openPersonalCalendar;
 
     public LeaveCalendarPresenter(CalendarViewModel calendarViewModel) {
+        this(calendarViewModel, () -> { });
+    }
+
+    public LeaveCalendarPresenter(CalendarViewModel calendarViewModel, Runnable openPersonalCalendar) {
         this.calendarViewModel = calendarViewModel;
+        this.openPersonalCalendar = openPersonalCalendar;
     }
 
     @Override
     public void prepareSuccessView() {
         calendarViewModel.setState(new CalendarState());
         calendarViewModel.firePropertyChanged();
+        openPersonalCalendar.run();
     }
 
     @Override

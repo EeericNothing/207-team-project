@@ -119,6 +119,9 @@ public class EventDialog implements PropertyChangeListener {
                 }
             }
         }
+        else {
+            close();
+        }
     }
 
     /**
