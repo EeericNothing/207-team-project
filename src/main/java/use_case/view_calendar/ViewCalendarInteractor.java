@@ -1,11 +1,9 @@
 package use_case.view_calendar;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-import entity.Event;
 import entity.SharedCalendar;
 import entity.User;
 import use_case.CurrentUserDataAccessInterface;
@@ -75,14 +73,8 @@ public class ViewCalendarInteractor implements ViewCalendarInputBoundary {
     }
 
     private ViewCalendarOutputData buildOutput(SharedCalendar calendar) {
-        final List<EventSummary> events = new ArrayList<>();
-        for (Event event : calendarDataAccess.getEvents(calendar.getEventIDs())) {
-            events.add(new EventSummary(event.getId(), event.getEventName(),
-                    event.getTime().getStart(), event.getTime().getEnd()));
-        }
-        events.sort(Comparator.comparing(EventSummary::getStart)
-                .thenComparing(EventSummary::getEnd)
-                .thenComparingInt(EventSummary::getEventId));
+        final List<EventSummary> events =
+                EventSummaries.sortedSummariesOf(calendarDataAccess.getEvents(calendar.getEventIDs()));
 
         final Map<Integer, String> usernames = calendarDataAccess.getUsernames(calendar.getMemberIds());
         final List<String> memberNames = new ArrayList<>(usernames.values());

@@ -22,6 +22,7 @@ import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.modify_event.ModifyEventDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_calendar.ViewMyCalendarDataAccessInterface;
 import use_case.view_event.ViewEventDataAccessInterface;
 
 /**
@@ -35,7 +36,7 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
         CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface, AddEventDataAccessInterface,
         LeaveCalendarDataAccessInterface, ViewEventDataAccessInterface, JoinEventDataAccessInterface,
         LeaveEventDataAccessInterface,
-        DeleteEventDataAccessInterface, ModifyEventDataAccessInterface {
+        DeleteEventDataAccessInterface, ModifyEventDataAccessInterface, ViewMyCalendarDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
     private final Map<Integer, Event> events = new HashMap<>();
@@ -219,6 +220,17 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
         for (Integer eventId : eventIds) {
             final Event event = events.get(eventId);
             if (event != null) {
+                found.add(event);
+            }
+        }
+        return found;
+    }
+
+    @Override
+    public List<Event> getEventsForAttendee(int userId) {
+        final List<Event> found = new ArrayList<>();
+        for (Event event : events.values()) {
+            if (event.getAttendeeIDs().contains(userId)) {
                 found.add(event);
             }
         }

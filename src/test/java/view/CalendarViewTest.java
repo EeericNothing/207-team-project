@@ -60,6 +60,24 @@ class CalendarViewTest {
     }
 
     @Test
+    void myCalendarIsTitledAndHasNoAddEventButton() {
+        viewModel.firePropertyChanged();
+
+        assertEquals("My Calendar", view.getCalendarNameText());
+        assertFalse(view.isAddEventVisible());
+    }
+
+    @Test
+    void aSharedCalendarShowsTheAddEventButton() {
+        viewModel.getState().setCalendarId(10);
+        viewModel.getState().setCalendarName("CSC207 team");
+
+        viewModel.firePropertyChanged();
+
+        assertTrue(view.isAddEventVisible());
+    }
+
+    @Test
     void showsTheEventsOfThisWeekAsBlocks() {
         showEvents(10, item(1, "Standup", MONDAY_9AM, MONDAY_9AM.plusMinutes(30)),
                 item(2, "Review", MONDAY_9AM.plusDays(1), MONDAY_9AM.plusDays(1).plusHours(1)));

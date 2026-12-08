@@ -72,6 +72,28 @@ class SupabaseCalendarViewDataAccessTest {
     }
 
     @Test
+    void getEventsForAttendeeReadsAttendanceRowsThenTheEventsTheyName() {
+        final RecordingClient client = new RecordingClient(new JSONArray(
+                "[{event_id: 11, id: 11, name: 'Lecture', starts_at: '2026-12-04T15:00:00+00:00',"
+                        + " ends_at: '2026-12-04T16:30:00+00:00', author_id: 7}]"));
+
+        final List<Event> events = dao(client).getEventsForAttendee(7);
+
+        assertEquals("events", client.table);
+        assertEquals(List.of(11), List.copyOf(client.values));
+        assertEquals(2, client.calls);
+        assertEquals(List.of(11), events.stream().map(Event::getId).toList());
+    }
+
+    @Test
+    void getEventsForAttendeeWithNoAttendanceDoesNotQueryEvents() {
+        final RecordingClient client = new RecordingClient(new JSONArray());
+
+        assertTrue(dao(client).getEventsForAttendee(7).isEmpty());
+        assertEquals(1, client.calls);
+    }
+
+    @Test
     void getEventsWithNoIdsDoesNotCallSupabase() {
         final RecordingClient client = new RecordingClient(new JSONArray());
 

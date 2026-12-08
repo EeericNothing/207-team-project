@@ -623,7 +623,9 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         weekGrid.setItems(state.getEvents());
         weekLabel.setText(week.getLabel());
 
-        calendarNameLabel.setText(state.getCalendarName());
+        calendarNameLabel.setText(state.getCalendarName().isEmpty() ? CalendarViewModel.MY_CALENDAR_LABEL
+                : state.getCalendarName());
+        addEventButton.setVisible(!state.getCalendarName().isEmpty());
         leaveCalendarButton.setVisible(!state.getCalendarName().isEmpty());
         calendarIdLabel.setText(state.getCalendarName().isEmpty() ? " "
                 : CalendarViewModel.CALENDAR_ID_LABEL + state.getCalendarId());
@@ -673,6 +675,10 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         week = newWeek;
         weekGrid.setWeek(week);
         weekLabel.setText(week.getLabel());
+    }
+
+    boolean isAddEventVisible() {
+        return addEventButton.isVisible();
     }
 
     String getCalendarNameText() {
