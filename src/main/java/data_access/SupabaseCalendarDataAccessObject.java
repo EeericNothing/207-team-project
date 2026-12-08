@@ -290,25 +290,11 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
      */
     @Override
     public Event save(Event event, int calendarId) {
-        final JSONObject row = new JSONObject()
-                .put(CALENDAR_ID, calendarId)
-                .put(NAME, event.getEventName())
-                .put(DESCRIPTION, event.getEventDescription())
-                .put(STARTS_AT, event.getTime().getStart().atZone(zone).toOffsetDateTime().toString())
-                .put(ENDS_AT, event.getTime().getEnd().atZone(zone).toOffsetDateTime().toString())
-                .put("author_id", event.getAuthorID());
-        final JSONArray inserted = client.insert(EVENTS, row);
-        if (inserted.length() != 1 || inserted.optJSONObject(0) == null) {
-            throw new DataAccessException("Supabase did not return exactly one created event row.");
-        }
-        final int assignedId = inserted.getJSONObject(0).optInt(ID, Event.UNSAVED_ID);
-        if (assignedId <= Event.UNSAVED_ID) {
-            throw new DataAccessException("Supabase did not return a valid created event ID.");
-        }
-
-        final Event stored = event.withId(assignedId);
-        storeAttendees(stored);
-        return stored;
+        final JSONArray attendees = new JSONArray();
+        event.getAttendeeIDs().forEach(attendees::put);
+        final JSONObject arguments = eventDetails(event).put("p_calendar_id", calendarId)
+                .put("p_author_id", event.getAuthorID()).put("p_attendee_ids", attendees);
+        return confirmedEvent(client.callFunction("create_calendar_event", arguments), null);
     }
 
     /**
@@ -329,32 +315,85 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
 
     @Override
     public void update(Event event) {
-        final JSONObject changes = new JSONObject()
-                .put(NAME, event.getEventName())
-                .put(DESCRIPTION, event.getEventDescription())
-                .put(STARTS_AT, event.getTime().getStart().atZone(zone).toOffsetDateTime().toString())
-                .put(ENDS_AT, event.getTime().getEnd().atZone(zone).toOffsetDateTime().toString());
-        client.updateWhereEquals(EVENTS, ID, String.valueOf(event.getId()), changes);
-        storeAttendees(event);
+        updateDetails(event, event.getAuthorID());
+    }
+
+    @Override
+    public Event updateDetails(Event event, int actorId) {
+        return confirmedEvent(client.callFunction("update_calendar_event", eventDetails(event)
+                .put("p_event_id", event.getId()).put("p_actor_id", actorId)), event.getId());
+    }
+
+    @Override
+    public void addAttendee(Event event, int userId) {
+        changeAttendance(event.getId(), userId, true);
+    }
+
+    @Override
+    public void removeAttendee(Event event, int userId) {
+        changeAttendance(event.getId(), userId, false);
+    }
+
+    private void changeAttendance(int eventId, int userId, boolean attending) {
+        final Event stored = confirmedEvent(client.callFunction("set_calendar_event_attendance", new JSONObject()
+                .put("p_event_id", eventId).put("p_user_id", userId).put("p_attending", attending)), eventId);
+        if (stored.getAttendeeIDs().contains(userId) != attending) {
+            throw new DataAccessException("Attendance change could not be confirmed.");
+        }
+    }
+
+    @Override
+    public Event cancel(Event event, int actorId) {
+        return confirmedEvent(client.callFunction("cancel_calendar_event", new JSONObject()
+                .put("p_event_id", event.getId()).put("p_actor_id", actorId)), event.getId());
     }
 
     @Override
     public void delete(int eventId) {
-        client.deleteWhereEquals(EVENTS, ID, String.valueOf(eventId));
+        final Event event = get(eventId);
+        if (event == null) {
+            throw new DataAccessException("Event no longer exists.");
+        }
+        cancel(event, event.getAuthorID());
     }
 
-    /**
-     * Replaces the attendee rows for an event through the database's transactional
-     * synchronization function. Each value becomes one (event_id, user_id) row in
-     * public.event_attendees.
-     */
-    private void storeAttendees(Event event) {
-        final JSONArray ids = new JSONArray();
-        for (Integer attendeeId : event.getAttendeeIDs()) {
-            ids.put(attendeeId);
+    @Override
+    public List<Event> leaveAndReturnCancelled(int calendarId, int userId) {
+        final JSONArray rows = client.callFunction("leave_calendar_with_events", new JSONObject()
+                .put("p_calendar_id", calendarId).put("p_user_id", userId));
+        final List<Event> cancelled = new ArrayList<>();
+        try {
+            for (int row = 0; row < rows.length(); row++) {
+                cancelled.add(toEvent(rows.getJSONObject(row).getJSONObject("event_data")));
+            }
         }
-        client.callFunctionNoContent("set_event_attendees",
-                new JSONObject().put("p_event_id", event.getId()).put("p_user_ids", ids));
+        catch (JSONException exception) {
+            throw new DataAccessException("Cancelled events could not be read.", exception);
+        }
+        return cancelled;
+    }
+
+    private JSONObject eventDetails(Event event) {
+        return new JSONObject().put("p_name", event.getEventName())
+                .put("p_description", event.getEventDescription())
+                .put("p_starts_at", event.getTime().getStart().atZone(zone).toOffsetDateTime().toString())
+                .put("p_ends_at", event.getTime().getEnd().atZone(zone).toOffsetDateTime().toString());
+    }
+
+    private Event confirmedEvent(JSONArray rows, Integer expectedId) {
+        try {
+            if (rows.length() != 1) {
+                throw new DataAccessException("The event operation did not return one confirmed event.");
+            }
+            final Event event = toEvent(rows.getJSONObject(0).getJSONObject("event_data"));
+            if (event.getId() <= 0 || (expectedId != null && event.getId() != expectedId)) {
+                throw new DataAccessException("The event operation returned an invalid ID.");
+            }
+            return event;
+        }
+        catch (JSONException exception) {
+            throw new DataAccessException("The event operation returned an invalid response.", exception);
+        }
     }
 
     private static SharedCalendar toCalendar(JSONObject row) {

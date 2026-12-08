@@ -86,16 +86,16 @@ public class LeaveEventInteractor implements LeaveEventInputBoundary {
             presenter.prepareFailView(NOT_ATTENDING);
         }
         else if (event.isAuthor(user)) {
-            final String eventName = event.getEventName();
-            final Set<Integer> attendees = new HashSet<>(event.getAttendeeIDs());
-            eventDataAccess.delete(eventId);
+            final Event cancelled = eventDataAccess.cancel(event, user.getId());
+            final String eventName = cancelled.getEventName();
+            final Set<Integer> attendees = new HashSet<>(cancelled.getAttendeeIDs());
             notifyEventCancelled(eventId, eventName, user, attendees);
             presenter.prepareSuccessView(new LeaveEventOutputData(eventId, eventName, true));
         }
         else {
             event.leaveEvent(user);
             try {
-                eventDataAccess.update(event);
+                eventDataAccess.removeAttendee(event, user.getId());
             }
             catch (DataAccessException exception) {
                 event.joinEvent(user);

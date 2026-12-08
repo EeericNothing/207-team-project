@@ -28,9 +28,11 @@ public class SupabaseClient {
     private static final String REST_PATH = "rest/v1";
     private static final int FIRST_ERROR_CODE = 300;
 
-    private final OkHttpClient httpClient = new OkHttpClient();
+    private final OkHttpClient httpClient = new OkHttpClient.Builder()
+            .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build();
     private final String baseUrl;
     private final String apiKey;
+    private final String restPath;
 
     /**
      * Creates a client for one project.
@@ -39,8 +41,13 @@ public class SupabaseClient {
      * @param apiKey  the publishable key for that project
      */
     public SupabaseClient(String baseUrl, String apiKey) {
+        this(baseUrl, apiKey, REST_PATH);
+    }
+
+    SupabaseClient(String baseUrl, String apiKey, String restPath) {
         this.baseUrl = baseUrl;
         this.apiKey = apiKey;
+        this.restPath = restPath;
     }
 
     /**
@@ -244,7 +251,7 @@ public class SupabaseClient {
         if (parsed == null) {
             throw new DataAccessException("The Supabase URL in config.properties is not a URL: " + baseUrl);
         }
-        return parsed.newBuilder().addPathSegments(REST_PATH);
+        return parsed.newBuilder().addPathSegments(restPath);
     }
 
     /**

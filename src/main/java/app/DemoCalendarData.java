@@ -19,18 +19,18 @@ import entity.User;
  * Sample calendar data, so the calendar screen can be run and demoed before real
  * calendars can be created or stored.
  *
- * <p>Accounts in the in-memory store are numbered from one in the order they are
- * created, so the first three accounts made in a demo session are members of the sample
- * calendar. This is temporary scaffolding, replaced once calendars come from storage.</p>
+ * <p>Sample people use negative IDs, which never collide with real accounts assigned
+ * positive IDs by the user repository. Real accounts are admitted with their own names
+ * and do not inherit sample event ownership.</p>
  */
 final class DemoCalendarData {
 
     static final int CALENDAR_ID = 1;
     static final String CALENDAR_NAME = "Demo calendar";
 
-    private static final int ALICE_ID = 1;
-    private static final int BOB_ID = 2;
-    private static final int CAROL_ID = 3;
+    static final int ALICE_ID = -1;
+    static final int BOB_ID = -2;
+    static final int CAROL_ID = -3;
 
     private static final int STANDUP_ID = 100;
     private static final int DESIGN_REVIEW_ID = 101;
@@ -87,7 +87,7 @@ final class DemoCalendarData {
      */
     static void admit(InMemoryCalendarDataAccessObject store, User user) {
         final SharedCalendar calendar = store.getCalendar(CALENDAR_ID);
-        if (calendar != null && !calendar.hasMember(user.getId())) {
+        if (calendar != null) {
             calendar.addMember(user.getId());
             store.saveUsername(user.getId(), user.getUsername());
         }

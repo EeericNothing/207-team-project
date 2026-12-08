@@ -3,7 +3,6 @@ package data_access;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import entity.CommonUserFactory;
 import entity.User;
 import entity.UserFactory;
 import use_case.CurrentUserDataAccessInterface;
@@ -73,36 +72,41 @@ public class SupabaseUserDataAccessObject implements SignupUserDataAccessInterfa
         row.put(EMAIL, user.getEmail());
         row.put(PASSWORD, user.getPassword());
 
-        final JSONArray stored = client.insert(TABLE, row);
-        return toUser(stored.getJSONObject(0));
+        try {
+            final JSONArray stored = client.insert(TABLE, row);
+            if (stored.length() != 1) {
+                throw new DataAccessException("Account creation could not be confirmed.");
+            }
+            return toUser(stored.getJSONObject(0));
+        }
+        catch (RuntimeException exception) {
+            throw new DataAccessException("Account creation could not be confirmed.", exception);
+        }
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>A row without an identifier column still produces a usable user, with the
-     * identifier left unset. Logging in asks only for a username and a password, so it
-     * keeps working against a table that predates the identifier column.</p>
-     */
     @Override
     public User get(String username) {
-        final JSONArray rows = client.selectWhereEquals(TABLE, USERNAME, username);
-
-        final User found;
-        if (rows.isEmpty()) {
-            found = null;
+        try {
+            final JSONArray rows = client.selectWhereEquals(TABLE, USERNAME, username);
+            if (rows.length() > 1) {
+                throw new DataAccessException("More than one account has this username.");
+            }
+            return rows.isEmpty() ? null : toUser(rows.getJSONObject(0));
         }
-        else {
-            found = toUser(rows.getJSONObject(0));
+        catch (RuntimeException exception) {
+            throw new DataAccessException("Account information could not be read.", exception);
         }
-        return found;
     }
 
     @Override
     public User getUserById(int userId) {
         try {
-            final JSONArray rows = client.selectWhereEquals(TABLE, ID, Integer.toString(userId));
-            return rows.isEmpty() ? null : toUser(rows.getJSONObject(0));
+            final JSONArray rows = client.selectWhereEquals(TABLE, ID, Integer.toString(userId), "id,username,email");
+            if (rows.isEmpty()) {
+                return null;
+            }
+            final JSONObject row = rows.getJSONObject(0);
+            return userFactory.createStored(storedId(row), row.getString(USERNAME), row.getString(EMAIL), "");
         }
         catch (RuntimeException exception) {
             throw new DataAccessException("User could not be retrieved by ID.", exception);
@@ -127,9 +131,17 @@ public class SupabaseUserDataAccessObject implements SignupUserDataAccessInterfa
      */
     private User toUser(JSONObject row) {
         return userFactory.createStored(
-                row.optInt(ID, CommonUserFactory.UNSAVED_ID),
+                storedId(row),
                 row.getString(USERNAME),
                 row.getString(EMAIL),
                 row.getString(PASSWORD));
     }
+    private static int storedId(JSONObject row) {
+        final long id = row.getLong(ID);
+        if (id <= 0 || id > Integer.MAX_VALUE) {
+            throw new DataAccessException("Account has no usable stored identifier.");
+        }
+        return (int) id;
+    }
+
 }

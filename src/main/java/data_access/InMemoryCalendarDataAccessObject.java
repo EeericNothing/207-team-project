@@ -101,6 +101,22 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
                 remainingMembers, remainingEventIds));
     }
 
+    @Override
+    public List<Event> leaveAndReturnCancelled(int calendarId, int userId) {
+        final SharedCalendar calendar = calendars.get(calendarId);
+        final List<Event> cancelled = new ArrayList<>();
+        if (calendar != null && calendar.hasMember(userId)) {
+            for (int eventId : calendar.getEventIDs()) {
+                final Event event = events.get(eventId);
+                if (event != null && event.getAuthorID() == userId) {
+                    cancelled.add(event.withId(event.getId()));
+                }
+            }
+        }
+        leaveCalendar(calendarId, userId);
+        return cancelled;
+    }
+
     /**
      * Lists the shared calendars the user can open, in calendar ID order.
      *
@@ -157,8 +173,8 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
     @Override
     public Event save(Event event, int calendarId) {
         final SharedCalendar calendar = calendars.get(calendarId);
-        if (calendar == null) {
-            throw new DataAccessException("The selected calendar does not exist.");
+        if (calendar == null || !calendar.hasMember(event.getAuthorID())) {
+            throw new DataAccessException("The author must belong to the selected calendar.");
         }
         while (events.containsKey(nextEventId)) {
             nextEventId++;
@@ -199,6 +215,47 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
     @Override
     public void update(Event event) {
         events.put(event.getId(), event);
+    }
+
+    @Override
+    public void addAttendee(Event event, int userId) {
+        requireEventMember(event.getId(), userId).getAttendeeIDs().add(userId);
+    }
+
+    @Override
+    public void removeAttendee(Event event, int userId) {
+        requireEventMember(event.getId(), userId).getAttendeeIDs().remove(userId);
+    }
+
+    @Override
+    public Event updateDetails(Event event, int actorId) {
+        final Event current = requireEventMember(event.getId(), actorId);
+        if (current.getAuthorID() != actorId) {
+            throw new DataAccessException("Only the author can edit an event.");
+        }
+        current.modifyEvent(event.getEventName(), event.getEventDescription(), event.getTime());
+        return current.withId(current.getId());
+    }
+
+    @Override
+    public Event cancel(Event event, int actorId) {
+        final Event current = requireEventMember(event.getId(), actorId);
+        if (current.getAuthorID() != actorId) {
+            throw new DataAccessException("Only the author can cancel an event.");
+        }
+        final Event snapshot = current.withId(current.getId());
+        delete(current.getId());
+        return snapshot;
+    }
+
+    private Event requireEventMember(int eventId, int userId) {
+        final Event event = events.get(eventId);
+        final boolean member = calendars.values().stream()
+                .anyMatch(calendar -> calendar.hasEvent(eventId) && calendar.hasMember(userId));
+        if (event == null || !member) {
+            throw new DataAccessException("Open an event on a calendar you belong to.");
+        }
+        return event;
     }
 
     /**

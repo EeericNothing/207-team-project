@@ -11,13 +11,22 @@ public final class LeaveCalendarInteractor implements LeaveCalendarInputBoundary
     private final CurrentUserDataAccessInterface session;
     private final LeaveCalendarDataAccessInterface calendars;
     private final LeaveCalendarOutputBoundary presenter;
+    private final use_case.notify_event.NotifyEventInputBoundary notifier;
 
     public LeaveCalendarInteractor(CurrentUserDataAccessInterface session,
                                    LeaveCalendarDataAccessInterface calendars,
                                    LeaveCalendarOutputBoundary presenter) {
+        this(session, calendars, presenter, input -> { });
+    }
+
+    public LeaveCalendarInteractor(CurrentUserDataAccessInterface session,
+                                   LeaveCalendarDataAccessInterface calendars,
+                                   LeaveCalendarOutputBoundary presenter,
+                                   use_case.notify_event.NotifyEventInputBoundary notifier) {
         this.session = session;
         this.calendars = calendars;
         this.presenter = presenter;
+        this.notifier = notifier;
     }
 
     @Override
@@ -28,12 +37,23 @@ public final class LeaveCalendarInteractor implements LeaveCalendarInputBoundary
             return;
         }
 
+        final java.util.List<entity.Event> cancelled;
         try {
-            calendars.leaveCalendar(input.getCalendarId(), user.getId());
+            cancelled = calendars.leaveAndReturnCancelled(input.getCalendarId(), user.getId());
         }
         catch (DataAccessException exception) {
             presenter.prepareFailView("Could not confirm that you left the calendar. Please try again.");
             return;
+        }
+        for (entity.Event event : cancelled) {
+            try {
+                notifier.execute(new use_case.notify_event.NotifyEventInputData(event.getId(), event.getEventName(),
+                        user.getId(), event.getAttendeeIDs(),
+                        use_case.notify_event.NotifyEventInputData.ChangeType.CANCELLED));
+            }
+            catch (RuntimeException exception) {
+                // The completed departure must not be undone by notification failures.
+            }
         }
         presenter.prepareSuccessView();
     }

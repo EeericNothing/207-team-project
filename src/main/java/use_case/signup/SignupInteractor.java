@@ -51,30 +51,30 @@ public class SignupInteractor implements SignupInputBoundary {
         final String password = signupInputData.getPassword();
         final String repeatPassword = signupInputData.getRepeatPassword();
 
-        if (isMissing(username) || isMissing(email) || isMissing(password) || isMissing(repeatPassword)) {
-            userPresenter.prepareFailView(EMPTY_FIELD);
-        }
-        else if (userDataAccessObject.existsByName(username)) {
-            userPresenter.prepareFailView(USERNAME_TAKEN);
-        }
-        else if (!looksLikeAnEmailAddress(email)) {
-            userPresenter.prepareFailView(MALFORMED_EMAIL);
-        }
-        else if (userDataAccessObject.existsByEmail(email)) {
-            userPresenter.prepareFailView(EMAIL_TAKEN);
-        }
-        else if (!password.equals(repeatPassword)) {
-            userPresenter.prepareFailView(PASSWORDS_DIFFER);
-        }
-        else {
-            final User user = userFactory.create(username, email, passwordHasher.hash(password));
-            try {
+        try {
+            if (isMissing(username) || isMissing(email) || isMissing(password) || isMissing(repeatPassword)) {
+                userPresenter.prepareFailView(EMPTY_FIELD);
+            }
+            else if (userDataAccessObject.existsByName(username)) {
+                userPresenter.prepareFailView(USERNAME_TAKEN);
+            }
+            else if (!looksLikeAnEmailAddress(email)) {
+                userPresenter.prepareFailView(MALFORMED_EMAIL);
+            }
+            else if (userDataAccessObject.existsByEmail(email)) {
+                userPresenter.prepareFailView(EMAIL_TAKEN);
+            }
+            else if (!password.equals(repeatPassword)) {
+                userPresenter.prepareFailView(PASSWORDS_DIFFER);
+            }
+            else {
+                final User user = userFactory.create(username, email, passwordHasher.hash(password));
                 userDataAccessObject.save(user);
                 userPresenter.prepareSuccessView(new SignupOutputData(username));
             }
-            catch (DataAccessException exception) {
-                userPresenter.prepareFailView(COULD_NOT_STORE);
-            }
+        }
+        catch (DataAccessException exception) {
+            userPresenter.prepareFailView(COULD_NOT_STORE);
         }
     }
 

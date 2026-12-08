@@ -540,9 +540,11 @@ public class AppBuilder {
         calendarView.setSidebarActions(this::showPersonalCalendar, viewCalendarController::execute,
                 this::showCreateCalendarDialog, this::showJoinCalendarDialog);
         calendarViewModel.addPropertyChangeListener(event -> refreshCalendarSidebar());
-        final LeaveCalendarPresenter leavePresenter = new LeaveCalendarPresenter(calendarViewModel);
+        final LeaveCalendarPresenter leavePresenter =
+                new LeaveCalendarPresenter(calendarViewModel, this::showPersonalCalendar);
         final LeaveCalendarInteractor leaveInteractor =
-                new LeaveCalendarInteractor(currentUserDataAccess, leaveCalendarDataAccess, leavePresenter);
+                new LeaveCalendarInteractor(currentUserDataAccess, leaveCalendarDataAccess,
+                        leavePresenter, getEventNotifier());
         final LeaveCalendarController leaveController = new LeaveCalendarController(leaveInteractor);
         calendarView.setLeaveCalendarAction(leaveController::execute);
         return this;

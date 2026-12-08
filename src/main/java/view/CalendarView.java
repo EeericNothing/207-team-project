@@ -319,11 +319,11 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
                 final LocalTime startTimeValue = LocalTime.parse(
                         (String) Objects.requireNonNull(startTime.getSelectedItem()),
-                        java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
+                        java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH));
 
                 final LocalTime endTimeValue = LocalTime.parse(
                         (String) Objects.requireNonNull(endTime.getSelectedItem()),
-                        java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
+                        java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH));
 
                 final LocalDateTime start =
                         LocalDateTime.of(startDateValue, startTimeValue);
@@ -395,7 +395,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         final JComboBox<String> dropdown = new JComboBox<>();
 
         final java.time.format.DateTimeFormatter formatter =
-                java.time.format.DateTimeFormatter.ofPattern("h:mm a");
+                java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH);
 
         for (int hour = 0; hour < 24; hour++) {
             for (int minute = 0; minute < 60; minute += 30) {

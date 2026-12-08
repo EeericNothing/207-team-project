@@ -5,7 +5,7 @@ import entity.Event;
 /**
  * What the delete-event use case needs from storage.
  */
-public interface DeleteEventDataAccessInterface {
+public interface DeleteEventDataAccessInterface extends use_case.EventCancellationDataAccessInterface {
 
     /**
      * Finds an event.

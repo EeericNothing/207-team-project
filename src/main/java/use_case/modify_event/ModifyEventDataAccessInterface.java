@@ -21,4 +21,16 @@ public interface ModifyEventDataAccessInterface {
      * @param event the event as it should now be stored
      */
     void update(Event event);
+
+    /**
+     * Saves only event details and returns the current attendee snapshot for notifications.
+     *
+     * @param event changed details
+     * @param actorId current account
+     * @return the confirmed event
+     */
+    default Event updateDetails(Event event, int actorId) {
+        update(event);
+        return event;
+    }
 }

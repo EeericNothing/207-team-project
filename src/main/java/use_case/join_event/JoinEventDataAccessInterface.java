@@ -21,4 +21,14 @@ public interface JoinEventDataAccessInterface {
      * @param event the event as it should now be stored
      */
     void update(Event event);
+
+    /**
+     * Adds only this attendee, preserving concurrent changes to the event.
+     *
+     * @param event locally updated event
+     * @param userId joining attendee
+     */
+    default void addAttendee(Event event, int userId) {
+        update(event);
+    }
 }

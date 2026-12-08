@@ -17,4 +17,16 @@ public interface LeaveCalendarDataAccessInterface {
      * @throws DataAccessException if storage cannot confirm the result
      */
     void leaveCalendar(int calendarId, int userId);
+
+    /**
+     * Leaves atomically and returns snapshots of authored events cancelled by the departure.
+     *
+     * @param calendarId calendar being left
+     * @param userId departing member
+     * @return cancelled events whose other attendees must be notified
+     */
+    default java.util.List<entity.Event> leaveAndReturnCancelled(int calendarId, int userId) {
+        leaveCalendar(calendarId, userId);
+        return java.util.List.of();
+    }
 }

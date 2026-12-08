@@ -83,9 +83,9 @@ public class DeleteEventInteractor implements DeleteEventInputBoundary {
             presenter.prepareFailView(NOT_AUTHOR);
         }
         else {
-            final String eventName = event.getEventName();
-            final Set<Integer> attendees = new HashSet<>(event.getAttendeeIDs());
-            eventDataAccess.delete(eventId);
+            final Event cancelled = eventDataAccess.cancel(event, user.getId());
+            final String eventName = cancelled.getEventName();
+            final Set<Integer> attendees = new HashSet<>(cancelled.getAttendeeIDs());
             notifyEventCancelled(eventId, eventName, user, attendees);
             presenter.prepareSuccessView(new DeleteEventOutputData(eventId, eventName));
         }

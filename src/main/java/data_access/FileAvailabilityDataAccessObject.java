@@ -48,6 +48,9 @@ public final class FileAvailabilityDataAccessObject
 
     @Override
     public synchronized List<TimeSlot> getAvailability(int userId) {
+        if (userId < 0) {
+            return List.of();
+        }
         try {
             final String name = username(userId);
             final JSONObject all = read();

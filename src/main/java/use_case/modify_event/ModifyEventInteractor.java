@@ -108,15 +108,16 @@ public class ModifyEventInteractor implements ModifyEventInputBoundary {
             }
             event.modifyEvent(inputData.getName().trim(), description,
                     new TimeSlot(inputData.getStart(), inputData.getEnd()));
+            final Event saved;
             try {
-                eventDataAccess.update(event);
+                saved = eventDataAccess.updateDetails(event, user.getId());
             }
             catch (DataAccessException exception) {
                 event.modifyEvent(oldName, oldDescription, oldTime);
                 throw exception;
             }
-            notifyEventChanged(event, user);
-            presenter.prepareSuccessView(new ModifyEventOutputData(event.getId(), event.getEventName()));
+            notifyEventChanged(saved, user);
+            presenter.prepareSuccessView(new ModifyEventOutputData(saved.getId(), saved.getEventName()));
         }
     }
 

@@ -39,7 +39,8 @@ class DemoCalendarDataTest {
 
     @Test
     void aMemberOpensTheSampleCalendar() {
-        session.setCurrentUser(new CommonUserFactory().createStored(2, "bob", "bob@example.com", "pw"));
+        session.setCurrentUser(new CommonUserFactory().createStored(
+                DemoCalendarData.BOB_ID, "bob", "bob@example.com", "pw"));
 
         controllerOver(DemoCalendarData.seed(A_WEDNESDAY)).execute(DemoCalendarData.CALENDAR_ID);
 
@@ -51,7 +52,8 @@ class DemoCalendarDataTest {
 
     @Test
     void theEventsAreOnTheWeekOfTheGivenDayAndInOrder() {
-        session.setCurrentUser(new CommonUserFactory().createStored(1, "alice", "alice@example.com", "pw"));
+        session.setCurrentUser(new CommonUserFactory().createStored(
+                DemoCalendarData.ALICE_ID, "alice", "alice@example.com", "pw"));
 
         controllerOver(DemoCalendarData.seed(A_WEDNESDAY)).execute(DemoCalendarData.CALENDAR_ID);
 
@@ -65,7 +67,8 @@ class DemoCalendarDataTest {
 
     @Test
     void oneSampleEventRunsAcrossMidnight() {
-        session.setCurrentUser(new CommonUserFactory().createStored(3, "carol", "carol@example.com", "pw"));
+        session.setCurrentUser(new CommonUserFactory().createStored(
+                DemoCalendarData.CAROL_ID, "carol", "carol@example.com", "pw"));
 
         controllerOver(DemoCalendarData.seed(A_WEDNESDAY)).execute(DemoCalendarData.CALENDAR_ID);
 
