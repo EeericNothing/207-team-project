@@ -49,8 +49,8 @@ import use_case.view_event.ViewEventDataAccessInterface;
  * only, and a calendar's joining password is not read at all, so the loaded
  * {@link SharedCalendar} carries an empty one.</p>
  *
- * <p>Attendees are stored separately in event_attendees and synchronized through the
- * set_event_attendees database function.</p>
+ * <p>Event mutations use transactional database functions. Attendance changes affect
+ * only the joining or leaving user; edits never replace the attendee set.</p>
  */
 public final class SupabaseCalendarDataAccessObject implements CreateCalendarDataAccessInterface,
         JoinCalendarDataAccessInterface, LeaveCalendarDataAccessInterface, ViewCalendarDataAccessInterface,
@@ -279,14 +279,13 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
     }
 
     /**
-     * Inserts an event, then stores its attendee identifiers against the ID assigned
-     * by Supabase. The attendee synchronization function writes the event_id/user_id
-     * pairs as one database operation.
+     * Saves an event and its attendees in one database transaction, returning the
+     * confirmed event snapshot. A failed attendee insert rolls back the event.
      *
      * @param event      the unsaved event to persist
      * @param calendarId the calendar that owns the event
      * @return the event with the ID assigned by Supabase
-     * @throws DataAccessException if the event insert or attendee synchronization fails
+     * @throws DataAccessException if the transaction or its confirmation fails
      */
     @Override
     public Event save(Event event, int calendarId) {

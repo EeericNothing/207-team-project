@@ -1,8 +1,13 @@
 package use_case.leave_calendar;
 
+import java.util.List;
+
+import entity.Event;
 import entity.User;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.DataAccessException;
+import use_case.notify_event.NotifyEventInputBoundary;
+import use_case.notify_event.NotifyEventInputData;
 
 /**
  * Processes a request for the current user to leave a shared calendar.
@@ -11,7 +16,7 @@ public final class LeaveCalendarInteractor implements LeaveCalendarInputBoundary
     private final CurrentUserDataAccessInterface session;
     private final LeaveCalendarDataAccessInterface calendars;
     private final LeaveCalendarOutputBoundary presenter;
-    private final use_case.notify_event.NotifyEventInputBoundary notifier;
+    private final NotifyEventInputBoundary notifier;
 
     public LeaveCalendarInteractor(CurrentUserDataAccessInterface session,
                                    LeaveCalendarDataAccessInterface calendars,
@@ -22,7 +27,7 @@ public final class LeaveCalendarInteractor implements LeaveCalendarInputBoundary
     public LeaveCalendarInteractor(CurrentUserDataAccessInterface session,
                                    LeaveCalendarDataAccessInterface calendars,
                                    LeaveCalendarOutputBoundary presenter,
-                                   use_case.notify_event.NotifyEventInputBoundary notifier) {
+                                   NotifyEventInputBoundary notifier) {
         this.session = session;
         this.calendars = calendars;
         this.presenter = presenter;
@@ -37,7 +42,7 @@ public final class LeaveCalendarInteractor implements LeaveCalendarInputBoundary
             return;
         }
 
-        final java.util.List<entity.Event> cancelled;
+        final List<Event> cancelled;
         try {
             cancelled = calendars.leaveAndReturnCancelled(input.getCalendarId(), user.getId());
         }
@@ -45,11 +50,11 @@ public final class LeaveCalendarInteractor implements LeaveCalendarInputBoundary
             presenter.prepareFailView("Could not confirm that you left the calendar. Please try again.");
             return;
         }
-        for (entity.Event event : cancelled) {
+        for (Event event : cancelled) {
             try {
-                notifier.execute(new use_case.notify_event.NotifyEventInputData(event.getId(), event.getEventName(),
+                notifier.execute(new NotifyEventInputData(event.getId(), event.getEventName(),
                         user.getId(), event.getAttendeeIDs(),
-                        use_case.notify_event.NotifyEventInputData.ChangeType.CANCELLED));
+                        NotifyEventInputData.ChangeType.CANCELLED));
             }
             catch (RuntimeException exception) {
                 // The completed departure must not be undone by notification failures.

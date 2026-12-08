@@ -49,7 +49,7 @@ not included in the repository.
 | UC15 occupancy | Subtract attended events across all calendars, including partial-cell overlaps. Two adjacent free fragments can jointly cover a cell. |
 | UC15 refresh | Recompute on week navigation, event/calendar refresh and returning from the availability editor. Clear the overlay on calendar changes or read failures. Filtering never writes data. |
 | UC16 changed details | After a confirmed edit, send a separate plain-text email to each attendee except the actor. Repeated confirmed edits each produce notifications. |
-| UC16 cancellation | Snapshot attendees before deletion. Explicit deletion and the owner leaving an event notify the remaining attendees after storage confirms deletion. An ordinary attendee leaving sends no cancellation. |
+| UC16 cancellation | Snapshot attendees before deletion. Explicit deletion, the owner leaving an event, and leaving a calendar with authored events notify the remaining attendees after storage confirms deletion. An ordinary attendee leaving sends no cancellation. |
 | UC16 failures | A missing email, failed lookup or rejected/unreachable email service records a failure for that attendee and continues with others. Notification failure cannot undo a saved edit or cancellation. If the failure log also fails, show that outcome in the calendar's separate notification status line. |
 
 ## Run and configure
@@ -71,11 +71,10 @@ Without Supabase configuration, availability is saved in
 a saved schedule to a different name after restart. Demo accounts and events
 remain in memory, as in the rest of the application.
 
-For Supabase, apply the existing `db/availability.sql` once if
-`users.availability` is not yet available. The adapter requests only that column
+For Supabase, follow the [database upgrade instructions](integration-review.md#database-setup).
+The availability migration adds `users.availability` and permits updates only to that column. The adapter requests only that column
 and patches only that column. Malformed stored JSON produces an error rather
-than being interpreted as an empty schedule. This change does not apply SQL to
-a live database.
+than being interpreted as an empty schedule. Repository scripts are not applied automatically to a live database.
 
 Set `email.resend.key` and `email.from` in the ignored
 `config.properties` to use a verified Resend sender. The API adapter uses a
@@ -101,10 +100,12 @@ forbids opening local sockets, the three existing `SupabaseClientTest` tests
 cannot start their loopback HTTP server. For that environment only:
 
 ```sh
-mvn '-Dtest=!SupabaseClientTest' clean verify
+mvn '-Dtest=*Test,!SupabaseClientTest' clean verify
 ```
 
-This exclusion is not in the project's build or CI configuration. Supabase
-adapter tests use recording clients, and email transport tests use interceptors.
-Live database persistence and real inbox delivery need the team's configured
-services and are not claimed by those tests.
+This exclusion is not in the project's build or CI configuration. The separate
+`database-integration` job explicitly runs `ProjectJourneyIT` through PostgREST
+and PostgreSQL using the app's `anon` role. It checks all sixteen use cases,
+concurrent joins, stale edits, rollback and column permissions. Its safety check
+permits localhost only. Email transport tests use interceptors; real inbox
+delivery requires the team's configured sender and is not claimed by these tests.

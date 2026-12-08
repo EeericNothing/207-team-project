@@ -537,6 +537,9 @@ Ishaan's UC4, UC15 and UC16 implementation, acceptance criteria, architecture,
 configuration and verification instructions are documented in
 [Availability and event notifications](docs/ishaan-use-cases.md).
 
+See the [whole-project integration review and database setup](docs/integration-review.md)
+for the complete verification path and shared Supabase upgrades.
+
 ![Availability editor with saved free time and attended-event markers](docs/availability-editor.png)
 
 You need Java 11 or newer and Maven.
