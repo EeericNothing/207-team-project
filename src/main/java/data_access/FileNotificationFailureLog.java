@@ -1,6 +1,9 @@
 package data_access;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,42 +16,39 @@ import use_case.DataAccessException;
 import use_case.notify_event.NotificationFailureLogInterface;
 import use_case.notify_event.NotifyEventInputData;
 
-/**
- * Appends failed Use Case 16 email notification attempts as JSON lines to a local log file.
- */
+/** Appends and flushes one JSON record for each attendee who could not be notified. */
 public final class FileNotificationFailureLog implements NotificationFailureLogInterface {
-
-    private final Path logFile;
+    private final Path destination;
 
     /**
-     * Creates a failure log writing to the given file path.
+     * Creates a failure recorder.
      *
-     * @param logFile path to the JSONL log file
+     * @param destination local JSON Lines file
      */
-    public FileNotificationFailureLog(Path logFile) {
-        this.logFile = logFile.toAbsolutePath();
+    public FileNotificationFailureLog(Path destination) {
+        this.destination = destination.toAbsolutePath();
     }
 
     @Override
-    public synchronized void recordFailure(NotifyEventInputData inputData, int attendeeId, String reason) {
-        final JSONObject entry = new JSONObject()
-                .put("timestamp", Instant.now().toString())
-                .put("eventId", inputData.getEventId())
-                .put("eventName", inputData.getEventName())
-                .put("changeType", inputData.getChangeType().name())
-                .put("actorUserId", inputData.getActorUserId())
-                .put("attendeeId", attendeeId)
-                .put("reason", reason);
+    public synchronized void recordFailure(NotifyEventInputData change, int attendee, String reason) {
+        final JSONObject record = new JSONObject().put("timestamp", Instant.now().toString())
+                .put("eventId", change.getEventId()).put("eventName", change.getEventName())
+                .put("changeType", change.getChangeType().name()).put("actorUserId", change.getActorUserId())
+                .put("attendeeId", attendee).put("reason", reason);
+        final ByteBuffer bytes = StandardCharsets.UTF_8.encode(record + System.lineSeparator());
         try {
-            final Path parent = logFile.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
+            Files.createDirectories(destination.getParent());
+            try (FileChannel channel = FileChannel.open(destination, StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+                    FileLock lock = channel.lock()) {
+                while (bytes.hasRemaining()) {
+                    channel.write(bytes);
+                }
+                channel.force(true);
             }
-            Files.writeString(logFile, entry.toString() + System.lineSeparator(), StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         }
-        catch (IOException exception) {
-            throw new DataAccessException("Notification failure could not be logged.", exception);
+        catch (IOException | RuntimeException exception) {
+            throw new DataAccessException("Notification failure could not be recorded.", exception);
         }
     }
 }

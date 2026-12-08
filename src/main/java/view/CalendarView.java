@@ -1,6 +1,10 @@
 package view;
 
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Point;
+import java.awt.Window;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.time.Clock;
@@ -86,6 +90,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private FilterAvailabilityController filterAvailabilityController;
     private FilterAvailabilityViewModel filterAvailabilityViewModel;
     private final JLabel statusLabel = new JLabel(" ");
+    private final JLabel notificationStatus = new JLabel(" ");
     private final WeekGridPanel weekGrid;
     private final JScrollPane gridScrollPane;
     private final CalendarSidebar sidebar;
@@ -448,7 +453,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         return new DateFields(datePanel, year, month, day);
     }
 
-    private static class DateFields {
+    private static final class DateFields {
         private final JPanel panel;
         private final JComboBox<Integer> year;
         private final JComboBox<Integer> month;
@@ -517,7 +522,20 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         final JPanel statusBar = clearPanel(new BorderLayout());
         statusBar.setBorder(BorderFactory.createEmptyBorder(GAP, 0, 0, 0));
         statusBar.add(statusLabel, BorderLayout.CENTER);
+        notificationStatus.setFont(UiTheme.SMALL);
+        statusBar.add(notificationStatus, BorderLayout.SOUTH);
         return statusBar;
+    }
+
+    /**
+     * Shows delivery failures separately so calendar reloads cannot hide a failed failure-log write.
+     *
+     * @param summary latest notification outcome, or an empty string to clear it
+     * @param failed whether any attendee could not be notified
+     */
+    public void setNotificationSummary(String summary, boolean failed) {
+        notificationStatus.setText(summary.isEmpty() ? " " : summary);
+        notificationStatus.setForeground(failed ? UiTheme.ERROR : UiTheme.TEXT_MUTED);
     }
 
     private void scrollToMorning() {
@@ -668,7 +686,9 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             weekGrid.clearAvailabilityHeatmap();
             statusLabel.setText(state.getErrorMessage());
         }
-        else if (state.isActive()) {
+        else if (state.isActive()
+                && Objects.equals(state.getCalendarId(), calendarViewModel.getState().getCalendarId())
+                && Objects.equals(state.getWeekStart(), week.getStart())) {
             weekGrid.setAvailabilityHeatmap(
                     state.getFreeCounts(), state.getSelectedMemberIds().size(), state.getFreeMembersBySlot());
             if (state.getSelectedMemberIds().isEmpty()) {
@@ -682,6 +702,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         }
         else {
             weekGrid.clearAvailabilityHeatmap();
+            statusLabel.setText(" ");
         }
     }
 
@@ -783,6 +804,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         }
 
         statusLabel.setText(state.getErrorMessage() == null ? " " : state.getErrorMessage());
+        refreshAvailabilityFilter();
         refreshIfRequested(state);
     }
 
@@ -822,6 +844,11 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         week = newWeek;
         weekGrid.setWeek(week);
         weekLabel.setText(week.getLabel());
+        refreshAvailabilityFilter();
+    }
+
+    /** Recomputes an active filter after availability or event attendance changes. */
+    public void refreshAvailabilityFilter() {
         if (filterAvailabilityController != null && filterAvailabilityViewModel != null) {
             final FilterAvailabilityState filterState = filterAvailabilityViewModel.getState();
             if (filterState.isActive() && filterState.getCalendarId() != null) {

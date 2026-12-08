@@ -5,16 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import entity.SharedCalendar;
@@ -26,84 +21,70 @@ import use_case.filter_availability.FilterAvailabilityDataAccessInterface;
 import use_case.notify_event.NotifyEventUserDataAccessInterface;
 import use_case.set_availability.SetAvailabilityDataAccessInterface;
 
-/**
- * Local JSON-backed availability store for demo/offline mode.
- *
- * <p>Stores each user's availability intervals keyed by username in a local JSON file so
- * availability persists across program restarts, while delegating shared calendars, member
- * names, and attended event times to {@link InMemoryCalendarDataAccessObject}.</p>
- */
-public final class FileAvailabilityDataAccessObject implements SetAvailabilityDataAccessInterface,
-        FilterAvailabilityDataAccessInterface {
-
+/** Offline availability persistence, keyed by stable usernames rather than temporary demo IDs. */
+public final class FileAvailabilityDataAccessObject
+        implements SetAvailabilityDataAccessInterface, FilterAvailabilityDataAccessInterface {
     private final Path file;
     private final NotifyEventUserDataAccessInterface users;
     private final CurrentUserDataAccessInterface session;
-    private final InMemoryCalendarDataAccessObject calendarStore;
+    private final InMemoryCalendarDataAccessObject calendars;
 
     /**
-     * Creates a local availability store backed by the given file and in-memory calendar store.
+     * Connects a JSON file to the demo account and calendar repositories.
      *
-     * @param file          path to the availability JSON file
-     * @param users         user lookup by ID
-     * @param session       supplies the currently logged-in user
-     * @param calendarStore in-memory store holding shared calendars, usernames, and events
+     * @param file destination for free-time schedules
+     * @param users account lookup
+     * @param session current account
+     * @param calendars demo calendar and attendance queries
      */
-    public FileAvailabilityDataAccessObject(Path file,
-                                            NotifyEventUserDataAccessInterface users,
+    public FileAvailabilityDataAccessObject(Path file, NotifyEventUserDataAccessInterface users,
                                             CurrentUserDataAccessInterface session,
-                                            InMemoryCalendarDataAccessObject calendarStore) {
+                                            InMemoryCalendarDataAccessObject calendars) {
         this.file = file.toAbsolutePath();
         this.users = users;
         this.session = session;
-        this.calendarStore = calendarStore;
+        this.calendars = calendars;
     }
 
     @Override
     public synchronized List<TimeSlot> getAvailability(int userId) {
-        final String key = resolveUsername(userId);
-        if (key == null) {
-            return List.of();
-        }
         try {
-            return decode(readRoot().optJSONArray(key));
+            final String name = username(userId);
+            final JSONObject all = read();
+            return all.has(name) ? AvailabilityJson.decode(all.getJSONArray(name)) : List.of();
         }
-        catch (IOException | JSONException | DateTimeParseException | IllegalArgumentException exception) {
+        catch (IOException | RuntimeException exception) {
             throw new DataAccessException("Stored availability could not be read.", exception);
         }
     }
 
     @Override
     public synchronized void saveAvailability(int userId, List<TimeSlot> slots) {
-        final String key = resolveUsername(userId);
-        if (key == null) {
-            throw new DataAccessException("Account not found for user ID " + userId + ".");
-        }
-        Path temporary = null;
+        Path pending = null;
         try {
-            final JSONObject root = readRoot();
-            root.put(key, encode(slots));
-            final Path parent = file.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-                temporary = Files.createTempFile(parent, "availability-", ".tmp");
+            final String name = username(userId);
+            final JSONObject all = read();
+            // Reject a corrupt existing schedule rather than silently overwriting it.
+            if (all.has(name)) {
+                AvailabilityJson.decode(all.getJSONArray(name));
             }
-            else {
-                temporary = Files.createTempFile("availability-", ".tmp");
-            }
-            Files.writeString(temporary, root.toString(2), StandardCharsets.UTF_8);
-            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            all.put(name, AvailabilityJson.encode(slots));
+            Files.createDirectories(file.getParent());
+            pending = Files.createTempFile(file.getParent(), "availability-", ".tmp");
+            Files.writeString(pending, all.toString(2), StandardCharsets.UTF_8);
+            // If atomic replacement is unsupported, report failure and retain the original.
+            Files.move(pending, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         }
-        catch (IOException | JSONException exception) {
+        catch (IOException | RuntimeException exception) {
             throw new DataAccessException("Availability could not be saved locally.", exception);
         }
         finally {
-            if (temporary != null) {
+            if (pending != null) {
                 try {
-                    Files.deleteIfExists(temporary);
+                    Files.deleteIfExists(pending);
                 }
-                catch (IOException ignored) {
-                    // Best-effort cleanup of temp file.
+                catch (IOException exception) {
+                    // Cleanup cannot change the outcome of a completed atomic replacement.
                 }
             }
         }
@@ -111,73 +92,42 @@ public final class FileAvailabilityDataAccessObject implements SetAvailabilityDa
 
     @Override
     public List<TimeSlot> getAttendingEventTimes(int userId) {
-        return calendarStore == null ? List.of() : calendarStore.getAttendingEventTimes(userId);
+        return calendars == null ? List.of() : calendars.getAttendingEventTimes(userId);
     }
 
     @Override
     public SharedCalendar getCalendar(int calendarId) {
-        return calendarStore == null ? null : calendarStore.getCalendar(calendarId);
+        return calendars == null ? null : calendars.getCalendar(calendarId);
     }
 
     @Override
     public Map<Integer, String> getUsernames(Set<Integer> userIds) {
-        final Map<Integer, String> names = new HashMap<>();
-        if (calendarStore != null) {
-            names.putAll(calendarStore.getUsernames(userIds));
+        final Map<Integer, String> result = new LinkedHashMap<>();
+        if (calendars != null) {
+            result.putAll(calendars.getUsernames(userIds));
         }
         for (int userId : userIds) {
-            if (!names.containsKey(userId)) {
-                final String username = resolveUsername(userId);
-                if (username != null) {
-                    names.put(userId, username);
-                }
+            if (!result.containsKey(userId)) {
+                result.put(userId, username(userId));
             }
         }
-        return names;
+        return result;
     }
 
-    private String resolveUsername(int userId) {
+    private JSONObject read() throws IOException {
+        return Files.exists(file) ? new JSONObject(Files.readString(file, StandardCharsets.UTF_8)) : new JSONObject();
+    }
+
+    private String username(int userId) {
         final User current = session.getCurrentUser();
-        if (current != null && current.getId() == userId) {
-            return current.getUsername();
+        final User account = current != null && current.getId() == userId ? current : users.getUserById(userId);
+        if (account != null) {
+            return account.getUsername();
         }
-        final User user = users.getUserById(userId);
-        if (user != null) {
-            return user.getUsername();
+        final String name = calendars == null ? null : calendars.getUsernames(Set.of(userId)).get(userId);
+        if (name == null) {
+            throw new DataAccessException("Account not found.");
         }
-        if (calendarStore != null) {
-            return calendarStore.getUsernames(Set.of(userId)).get(userId);
-        }
-        return null;
-    }
-
-    private JSONObject readRoot() throws IOException {
-        if (!Files.exists(file)) {
-            return new JSONObject();
-        }
-        return new JSONObject(Files.readString(file, StandardCharsets.UTF_8));
-    }
-
-    static JSONArray encode(List<TimeSlot> slots) {
-        final JSONArray array = new JSONArray();
-        for (TimeSlot slot : slots) {
-            array.put(new JSONObject()
-                    .put("start", slot.getStart().toString())
-                    .put("end", slot.getEnd().toString()));
-        }
-        return array;
-    }
-
-    static List<TimeSlot> decode(JSONArray array) {
-        final List<TimeSlot> slots = new ArrayList<>();
-        if (array != null) {
-            for (int i = 0; i < array.length(); i++) {
-                final JSONObject obj = array.getJSONObject(i);
-                slots.add(new TimeSlot(
-                        LocalDateTime.parse(obj.getString("start")),
-                        LocalDateTime.parse(obj.getString("end"))));
-            }
-        }
-        return slots;
+        return name;
     }
 }

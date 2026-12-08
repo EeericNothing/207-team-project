@@ -533,6 +533,12 @@ information about our users and calendars**
 ---
 ## How to Run
 
+Ishaan's UC4, UC15 and UC16 implementation, acceptance criteria, architecture,
+configuration and verification instructions are documented in
+[Availability and event notifications](docs/ishaan-use-cases.md).
+
+![Availability editor with saved free time and attended-event markers](docs/availability-editor.png)
+
 You need Java 11 or newer and Maven.
 
 1. Copy `config.properties.example` to `config.properties` and fill in the two

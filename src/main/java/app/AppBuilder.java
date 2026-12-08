@@ -243,10 +243,14 @@ public class AppBuilder {
      * so a teammate who does not have the key can still work on their own screens.</p>
      */
     public AppBuilder() {
-        final AppConfig config = AppConfig.load();
-        emailService = new ResendEmailService(config.getEmailApiKey(), config.getEmailFrom());
-        notificationFailureLog = new FileNotificationFailureLog(
-                Paths.get("data", "notification-failures.jsonl"));
+        this(AppConfig.load(), null, null);
+    }
+
+    AppBuilder(AppConfig config, EmailServiceInterface emailOverride, NotificationFailureLogInterface failureOverride) {
+        emailService = emailOverride == null
+                ? new ResendEmailService(config.getEmailApiKey(), config.getEmailFrom()) : emailOverride;
+        notificationFailureLog = failureOverride == null ? new FileNotificationFailureLog(
+                Paths.get("data", "notification-failures.jsonl")) : failureOverride;
         if (config.hasSupabase()) {
             final SupabaseClient userClient = new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey());
             final SupabaseUserDataAccessObject supabase = new SupabaseUserDataAccessObject(userClient, userFactory);
@@ -450,7 +454,17 @@ public class AppBuilder {
      * @return this builder
      */
     public AppBuilder addNotifyEventUseCase() {
+        if (eventNotifier != null) {
+            return this;
+        }
         notifyEventViewModel = new NotifyEventViewModel();
+        notifyEventViewModel.addPropertyChangeListener(event -> {
+            if (calendarView != null) {
+                final interface_adapter.notify_event.NotifyEventState summary = notifyEventViewModel.getState();
+                calendarView.setNotificationSummary(summary.getSummaryMessage(),
+                        !summary.getFailedAttendees().isEmpty());
+            }
+        });
         final NotifyEventPresenter presenter = new NotifyEventPresenter(notifyEventViewModel);
         eventNotifier = new NotifyEventInteractor(
                 notifyUserDataAccess, emailService, notificationFailureLog, presenter);
@@ -460,9 +474,10 @@ public class AppBuilder {
     /**
      * Returns the Use Case 16 notification boundary so event-editing/cancellation interactors can invoke it.
      *
-     * @return the event notification input boundary, or null if not yet wired
+     * @return the event notification input boundary, creating it once if needed
      */
     public NotifyEventInputBoundary getEventNotifier() {
+        addNotifyEventUseCase();
         return eventNotifier;
     }
 
@@ -476,6 +491,7 @@ public class AppBuilder {
     }
 
     private void showCalendarScreen() {
+        calendarView.refreshAvailabilityFilter();
         if (calendarViewModel != null) {
             viewManagerModel.setState(calendarViewModel.getViewName());
             viewManagerModel.firePropertyChanged();
@@ -488,6 +504,10 @@ public class AppBuilder {
         }
         if (filterAvailabilityViewModel != null) {
             filterAvailabilityViewModel.clear();
+        }
+        if (notifyEventViewModel != null) {
+            notifyEventViewModel.setState(new interface_adapter.notify_event.NotifyEventState());
+            notifyEventViewModel.firePropertyChanged();
         }
     }
 
@@ -585,7 +605,7 @@ public class AppBuilder {
                         new JoinEventPresenter(eventViewModel)));
         final LeaveEventController leaveEventController = new LeaveEventController(
                 new LeaveEventInteractor(leaveEventDataAccess, currentUserDataAccess,
-                        new LeaveEventPresenter(eventViewModel)));
+                        new LeaveEventPresenter(eventViewModel), getEventNotifier()));
         eventDialog.setJoinAction(joinEventController::execute);
         eventDialog.setLeaveAction(leaveEventController::execute);
         return this;
@@ -600,7 +620,7 @@ public class AppBuilder {
     public AppBuilder addDeleteEventUseCase() {
         final DeleteEventController deleteEventController = new DeleteEventController(
                 new DeleteEventInteractor(deleteEventDataAccess, currentUserDataAccess,
-                        new DeleteEventPresenter(eventViewModel)));
+                        new DeleteEventPresenter(eventViewModel), getEventNotifier()));
         eventDialog.setDeleteAction(deleteEventController::execute);
         return this;
     }
@@ -616,7 +636,7 @@ public class AppBuilder {
     public AppBuilder addModifyEventUseCase() {
         final ModifyEventController modifyEventController = new ModifyEventController(
                 new ModifyEventInteractor(modifyEventDataAccess, currentUserDataAccess,
-                        new ModifyEventPresenter(eventViewModel)));
+                        new ModifyEventPresenter(eventViewModel), getEventNotifier()));
         eventDialog.setEditAction(modifyEventController::execute);
         return this;
     }
@@ -695,7 +715,8 @@ public class AppBuilder {
         createViewModel.addPropertyChangeListener(event -> error.setText(createViewModel.getState().getErrorMessage()));
         final CreateCalendarPresenter presenter = new CreateCalendarPresenter(createViewModel);
         final CreateCalendarController controller = new CreateCalendarController(
-                new CreateCalendarInteractor(currentUserDataAccess, createCalendarDataAccess, passwordHasher, presenter));
+                new CreateCalendarInteractor(currentUserDataAccess, createCalendarDataAccess,
+                        passwordHasher, presenter));
 
         final Object[] options = {"Create", "Cancel"};
         while (JOptionPane.showOptionDialog(calendarView, form, "Create calendar",

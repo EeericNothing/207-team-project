@@ -28,7 +28,7 @@ public final class AppConfig {
     private final String emailApiKey;
     private final String emailFrom;
 
-    private AppConfig(String supabaseUrl, String supabaseKey, String emailApiKey, String emailFrom) {
+    AppConfig(String supabaseUrl, String supabaseKey, String emailApiKey, String emailFrom) {
         this.supabaseUrl = supabaseUrl;
         this.supabaseKey = supabaseKey;
         this.emailApiKey = emailApiKey;
