@@ -5,8 +5,11 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.time.DateTimeException;
+import java.time.LocalDateTime;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -39,6 +42,12 @@ import view.components.UiTheme;
  * before it runs its action. The view model says whether the user is the author; whether a
  * delete is allowed is still decided by the use case.</p>
  *
+ * <p>The Edit button is also shown only to the author. It opens an {@link EventEditForm} filled
+ * in with the event's current details. Saving hands what was chosen to the edit action; if that
+ * reports a problem (the dialog's error message is set), the form stays open with the problem
+ * shown, so the author can fix it without typing everything again. Cancelling changes
+ * nothing.</p>
+ *
  * <p>The window that shows this content is {@link EventDialog}. Keeping the two apart lets this
  * panel be built and checked without a display.</p>
  */
@@ -60,13 +69,17 @@ public class EventView extends JPanel implements PropertyChangeListener {
     private final JLabel attendingLabel = new JLabel(" ");
     private final JLabel errorLabel = new JLabel(" ");
     private final JButton attendButton = new SecondaryButton(ViewEventViewModel.JOIN_LABEL);
+    private final JButton editButton = new SecondaryButton(ViewEventViewModel.EDIT_LABEL);
     private final JButton deleteButton = new SecondaryButton(ViewEventViewModel.DELETE_LABEL);
     private final JButton closeButton = new SecondaryButton(ViewEventViewModel.CLOSE_LABEL);
+    private final JPanel authorRow = buttonRow();
 
     private IntConsumer joinAction;
     private IntConsumer leaveAction;
     private IntConsumer deleteAction;
     private BooleanSupplier deleteConfirmation = this::askToConfirmDelete;
+    private EventEditAction editAction;
+    private Predicate<EventEditForm> editPrompt = this::showEditForm;
     private Runnable closeAction = () -> { };
 
     /**
@@ -84,6 +97,7 @@ public class EventView extends JPanel implements PropertyChangeListener {
         add(buildCard(), BorderLayout.CENTER);
 
         attendButton.addActionListener(event -> run(attendAction()));
+        editButton.addActionListener(event -> edit());
         deleteButton.addActionListener(event -> {
             if (deleteAction != null && deleteConfirmation.getAsBoolean()) {
                 run(deleteAction);
@@ -120,14 +134,31 @@ public class EventView extends JPanel implements PropertyChangeListener {
         return card;
     }
 
+    /**
+     * Lays the buttons out in two rows: the author's Edit and Delete above, Join or Leave and Close
+     * below. The card has a fixed width, and all four on one row would not fit in it. For anyone
+     * but the author the top row is hidden and takes no room.
+     */
     private JPanel buildButtons() {
-        final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
+        authorRow.add(editButton);
+        authorRow.add(deleteButton);
+
+        final JPanel mainRow = buttonRow();
+        mainRow.add(attendButton);
+        mainRow.add(closeButton);
+
+        final JPanel buttons = new JPanel(new BorderLayout(0, GAP));
         buttons.setOpaque(false);
-        buttons.add(deleteButton);
-        buttons.add(attendButton);
-        buttons.add(closeButton);
+        buttons.add(authorRow, BorderLayout.NORTH);
+        buttons.add(mainRow, BorderLayout.CENTER);
         buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
         return buttons;
+    }
+
+    private static JPanel buttonRow() {
+        final JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
+        row.setOpaque(false);
+        return row;
     }
 
     private static JLabel valueLabel() {
@@ -239,6 +270,85 @@ public class EventView extends JPanel implements PropertyChangeListener {
     }
 
     /**
+     * Sets what happens when the author saves changes to the event.
+     *
+     * @param action receives the id of the event shown and the details chosen; null leaves Edit
+     *               disabled
+     */
+    public void setEditAction(EventEditAction action) {
+        editAction = action;
+        refresh();
+    }
+
+    /**
+     * Replaces how the edit form is shown. A test hands in its own, which fills the form in and
+     * answers, because a window cannot be shown without a display.
+     *
+     * @param prompt shows the form and returns true if the user pressed Save, false if they
+     *               cancelled
+     */
+    void setEditPrompt(Predicate<EventEditForm> prompt) {
+        editPrompt = prompt;
+    }
+
+    private boolean showEditForm(EventEditForm form) {
+        final Object[] options = {ViewEventViewModel.SAVE_LABEL, ViewEventViewModel.CANCEL_LABEL};
+        return JOptionPane.showOptionDialog(this, form, ViewEventViewModel.EDIT_TITLE,
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]) == 0;
+    }
+
+    /**
+     * Opens the edit form on the event shown and keeps it open until the changes are saved or the
+     * author cancels.
+     */
+    private void edit() {
+        if (editAction == null) {
+            return;
+        }
+        final ViewEventState state = viewModel.getState();
+        final int eventId = state.getEventId();
+        final EventEditForm form = new EventEditForm(state.getName(), state.getDescription(),
+                orNow(state.getStart()), orNow(state.getEnd()));
+
+        boolean saved = false;
+        while (!saved && editPrompt.test(form)) {
+            saved = trySave(eventId, form);
+        }
+        if (!saved && !viewModel.getState().getErrorMessage().isEmpty()) {
+            // The author gave up on the edit, so its problem no longer needs showing.
+            viewModel.getState().setErrorMessage("");
+            refresh();
+        }
+    }
+
+    /**
+     * Hands the form's details to the edit action and says whether they were saved. The outcome
+     * is read from the view model, which the presenter has updated by the time the action returns.
+     */
+    private boolean trySave(int eventId, EventEditForm form) {
+        final LocalDateTime start;
+        final LocalDateTime end;
+        try {
+            start = form.getStart();
+            end = form.getEnd();
+        }
+        catch (DateTimeException exception) {
+            form.setErrorMessage(ViewEventViewModel.INVALID_DATE_MESSAGE);
+            return false;
+        }
+
+        viewModel.getState().setErrorMessage("");
+        editAction.save(eventId, form.getEventName(), form.getDescription(), start, end);
+        final String error = viewModel.getState().getErrorMessage();
+        form.setErrorMessage(error);
+        return error.isEmpty();
+    }
+
+    private static LocalDateTime orNow(LocalDateTime time) {
+        return time == null ? LocalDateTime.now().withSecond(0).withNano(0) : time;
+    }
+
+    /**
      * Sets what happens when the user presses Close.
      *
      * @param action what to do; the view does not know how it is being shown
@@ -266,6 +376,9 @@ public class EventView extends JPanel implements PropertyChangeListener {
                 ? ViewEventViewModel.LEAVE_LABEL : ViewEventViewModel.JOIN_LABEL);
         attendButton.setEnabled(attendAction() != null);
 
+        authorRow.setVisible(state.isAuthor());
+        editButton.setVisible(state.isAuthor());
+        editButton.setEnabled(editAction != null);
         deleteButton.setVisible(state.isAuthor());
         deleteButton.setEnabled(deleteAction != null);
     }
@@ -277,6 +390,10 @@ public class EventView extends JPanel implements PropertyChangeListener {
 
     void pressAttend() {
         attendButton.doClick();
+    }
+
+    void pressEdit() {
+        editButton.doClick();
     }
 
     void pressDelete() {
@@ -325,6 +442,14 @@ public class EventView extends JPanel implements PropertyChangeListener {
 
     boolean isAttendEnabled() {
         return attendButton.isEnabled();
+    }
+
+    boolean isEditShown() {
+        return editButton.isVisible();
+    }
+
+    boolean isEditEnabled() {
+        return editButton.isEnabled();
     }
 
     boolean isDeleteShown() {

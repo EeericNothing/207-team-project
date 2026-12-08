@@ -1,5 +1,6 @@
 package interface_adapter.view_event;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,6 +10,9 @@ import java.util.List;
  * <p>Times are already written out for the user, so the dialog only copies these values
  * onto the screen. Whether the one Join/Leave button reads "Join" or "Leave" follows from
  * {@link #isAttending()}. The dialog is shown only while {@link #isOpen()} is true.</p>
+ *
+ * <p>The start and end are also kept as they are, unformatted, so the edit form the author
+ * opens can start from the event's current times.</p>
  */
 public class ViewEventState {
 
@@ -17,6 +21,8 @@ public class ViewEventState {
     private String description = "";
     private String startText = "";
     private String endText = "";
+    private LocalDateTime start;
+    private LocalDateTime end;
     private String authorName = "";
     private String attendeesText = "";
     private List<String> attendeeNames = new ArrayList<>();
@@ -65,6 +71,32 @@ public class ViewEventState {
         this.endText = endText;
     }
 
+    /**
+     * Returns when the event starts, for filling in the edit form.
+     *
+     * @return the start, or null before any event was opened
+     */
+    public LocalDateTime getStart() {
+        return start;
+    }
+
+    public void setStart(LocalDateTime start) {
+        this.start = start;
+    }
+
+    /**
+     * Returns when the event ends, for filling in the edit form.
+     *
+     * @return the end, or null before any event was opened
+     */
+    public LocalDateTime getEnd() {
+        return end;
+    }
+
+    public void setEnd(LocalDateTime end) {
+        this.end = end;
+    }
+
     public String getAuthorName() {
         return authorName;
     }
@@ -106,7 +138,7 @@ public class ViewEventState {
     }
 
     /**
-     * Returns why the last Join or Leave did not work.
+     * Returns why the last Join, Leave or Edit did not work.
      *
      * @return the message, or an empty string when there is nothing to report
      */

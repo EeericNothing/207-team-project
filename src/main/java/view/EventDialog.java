@@ -31,7 +31,7 @@ import interface_adapter.view_event.ViewEventViewModel;
  * that, and firing would only make this dialog react to its own closing.</p>
  *
  * <p>The state can also change while the dialog is already showing, for example after the user
- * joins or leaves the event. Then the content is redrawn in place; a second window is never
+ * joins, leaves or edits the event. Then the content is redrawn in place; a second window is never
  * stacked on top of the first.</p>
  */
 public class EventDialog implements PropertyChangeListener {
@@ -89,12 +89,26 @@ public class EventDialog implements PropertyChangeListener {
         eventView.setDeleteAction(action);
     }
 
+    /**
+     * Sets what happens when the author saves changes to the event in the dialog.
+     *
+     * @param action receives the id of the event shown and the details chosen; until one is set
+     *               Edit is disabled
+     */
+    public void setEditAction(EventEditAction action) {
+        eventView.setEditAction(action);
+    }
+
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
         if (viewModel.getState().isOpen()) {
             // Drawn here as well as by the view's own listener, so the content is right
             // whatever order the two were registered in.
             eventView.refresh();
+            if (dialog != null) {
+                // An edit can rename the event while the dialog is open.
+                dialog.setTitle(viewModel.getState().getName());
+            }
             if (!showing) {
                 showing = true;
                 try {

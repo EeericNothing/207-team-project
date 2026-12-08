@@ -45,6 +45,8 @@ import interface_adapter.event.JoinEventController;
 import interface_adapter.event.JoinEventPresenter;
 import interface_adapter.event.LeaveEventController;
 import interface_adapter.event.LeaveEventPresenter;
+import interface_adapter.event.ModifyEventController;
+import interface_adapter.event.ModifyEventPresenter;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
@@ -80,6 +82,8 @@ import use_case.login.LoginUserDataAccessInterface;
 import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.leave_event.LeaveEventInteractor;
 import use_case.logout.LogoutUserDataAccessInterface;
+import use_case.modify_event.ModifyEventDataAccessInterface;
+import use_case.modify_event.ModifyEventInteractor;
 import use_case.login.LoginInputBoundary;
 import use_case.login.LoginInteractor;
 import use_case.login.LoginOutputBoundary;
@@ -173,6 +177,9 @@ public class AppBuilder {
     /** Where Delete Event reads and removes events. */
     private final DeleteEventDataAccessInterface deleteEventDataAccess;
 
+    /** Where Modify Event reads and changes events. */
+    private final ModifyEventDataAccessInterface modifyEventDataAccess;
+
     /** The sample data, only when Supabase is not configured; null otherwise. */
     private final InMemoryCalendarDataAccessObject demoCalendarStore;
     private CalendarView calendarView;
@@ -182,7 +189,7 @@ public class AppBuilder {
     private ViewEventController viewEventController;
     private EventDialog eventDialog;
 
-    /** What joining, leaving and deleting an event report to; the event dialog listens to it. */
+    /** What joining, leaving, editing and deleting an event report to; the event dialog listens to it. */
     private final EventViewModel eventViewModel = new EventViewModel();
 
     /**
@@ -214,6 +221,7 @@ public class AppBuilder {
             joinEventDataAccess = supabaseCalendars;
             leaveEventDataAccess = supabaseCalendars;
             deleteEventDataAccess = supabaseCalendars;
+            modifyEventDataAccess = supabaseCalendars;
             demoCalendarStore = null;
         }
         else {
@@ -233,6 +241,7 @@ public class AppBuilder {
             joinEventDataAccess = demo;
             leaveEventDataAccess = demo;
             deleteEventDataAccess = demo;
+            modifyEventDataAccess = demo;
             demoCalendarStore = demo;
         }
 
@@ -433,6 +442,22 @@ public class AppBuilder {
                 new DeleteEventInteractor(deleteEventDataAccess, currentUserDataAccess,
                         new DeleteEventPresenter(eventViewModel)));
         eventDialog.setDeleteAction(deleteEventController::execute);
+        return this;
+    }
+
+    /**
+     * Wires the Modify Event use case to the Edit button in the event dialog, which only the
+     * author of an event sees. After a successful edit the dialog shows the event's new details
+     * and the calendar behind it reloads (see {@link #addViewEventUseCase()}). The Event View use
+     * case has to have been wired first.
+     *
+     * @return this builder
+     */
+    public AppBuilder addModifyEventUseCase() {
+        final ModifyEventController modifyEventController = new ModifyEventController(
+                new ModifyEventInteractor(modifyEventDataAccess, currentUserDataAccess,
+                        new ModifyEventPresenter(eventViewModel)));
+        eventDialog.setEditAction(modifyEventController::execute);
         return this;
     }
 

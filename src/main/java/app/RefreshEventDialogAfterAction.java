@@ -10,16 +10,17 @@ import interface_adapter.event.EventViewModel;
 import interface_adapter.view_event.ViewEventViewModel;
 
 /**
- * Brings the event dialog and the calendar up to date after the user joins or leaves an event.
+ * Brings the event dialog and the calendar up to date after the user joins, leaves, edits or
+ * deletes an event.
  *
- * <p>It listens to the event view model, which the Join Event and Leave Event presenters fill in.
- * When the action worked, the dialog is opened again on the same event so it shows the new
- * attendee list and the button flips between Join and Leave; when the user left an event they
- * authored, the event is gone, so the dialog is closed instead. Either way the calendar behind
- * it is reloaded. When the action failed, the reason is shown in the dialog and nothing else
- * changes.</p>
+ * <p>It listens to the event view model, which the Join, Leave, Modify and Delete Event
+ * presenters fill in. When the action worked, the dialog is opened again on the same event so it
+ * shows the new attendee list or edited details and the button flips between Join and Leave; when
+ * the event is gone (it was deleted, or the user left an event they authored), the dialog is
+ * closed instead. Either way the calendar behind it is reloaded. When the action failed, the
+ * reason is shown in the dialog and nothing else changes.</p>
  *
- * <p>This is wiring, not a rule: what joining and leaving mean is decided by their use cases.
+ * <p>This is wiring, not a rule: what each action means is decided by its use case.
  * Everything it does to the screen is handed in, so it can be checked without a display.</p>
  */
 public class RefreshEventDialogAfterAction implements PropertyChangeListener {

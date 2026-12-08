@@ -50,6 +50,8 @@ class ViewEventPresenterTest {
         assertEquals("Daily sync", state.getDescription());
         assertEquals("Mon Nov 23, 09:00", state.getStartText());
         assertEquals("Mon Nov 23, 10:30", state.getEndText());
+        assertEquals(MONDAY_9AM, state.getStart());
+        assertEquals(MONDAY_9AM.plusMinutes(90), state.getEnd());
         assertEquals("alice", state.getAuthorName());
         assertEquals(List.of("alice", "Bob"), state.getAttendeeNames());
         assertEquals("alice, Bob", state.getAttendeesText());

@@ -45,6 +45,8 @@ public class ViewEventPresenter implements ViewEventOutputBoundary {
         state.setDescription(outputData.getDescription());
         state.setStartText(DAY_AND_TIME.format(outputData.getStart()));
         state.setEndText(DAY_AND_TIME.format(outputData.getEnd()));
+        state.setStart(outputData.getStart());
+        state.setEnd(outputData.getEnd());
         state.setAuthorName(outputData.getAuthorName());
         state.setAttendeeNames(new ArrayList<>(outputData.getAttendeeNames()));
         state.setAttendeesText(attendeesText(outputData));

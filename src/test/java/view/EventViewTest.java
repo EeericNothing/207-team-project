@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +19,9 @@ import interface_adapter.view_event.ViewEventViewModel;
  * never put in a window, so these run without a display.
  */
 class EventViewTest {
+
+    private static final LocalDateTime MONDAY_9AM = LocalDateTime.of(2026, 11, 23, 9, 0);
+    private static final String NAME_REQUIRED = "Please give the event a name.";
 
     private ViewEventViewModel viewModel;
     private EventView view;
@@ -192,6 +196,144 @@ class EventViewTest {
     }
 
     @Test
+    void editShowsOnlyToTheAuthor() {
+        open(100, "Standup", "", true, false);
+        assertFalse(view.isEditShown());
+
+        open(100, "Standup", "", true, true);
+        assertTrue(view.isEditShown());
+
+        open(101, "Review", "", false, false);
+        assertFalse(view.isEditShown());
+    }
+
+    @Test
+    void editIsDisabledUntilAnActionIsGiven() {
+        open(100, "Standup", "", true, true);
+        assertFalse(view.isEditEnabled());
+
+        view.setEditAction((id, name, description, start, end) -> { });
+
+        assertTrue(view.isEditEnabled());
+    }
+
+    @Test
+    void theEditFormStartsFromTheEventsCurrentDetails() {
+        final List<EventEditForm> shown = new ArrayList<>();
+        view.setEditAction((id, name, description, start, end) -> { });
+        view.setEditPrompt(form -> {
+            shown.add(form);
+            return false;
+        });
+        open(100, "Standup", "Daily sync", true, true);
+
+        view.pressEdit();
+
+        assertEquals(1, shown.size());
+        assertEquals("Standup", shown.get(0).getEventName());
+        assertEquals("Daily sync", shown.get(0).getDescription());
+        assertEquals(MONDAY_9AM, shown.get(0).getStart());
+        assertEquals(MONDAY_9AM.plusHours(1), shown.get(0).getEnd());
+    }
+
+    @Test
+    void savingHandsTheChosenDetailsToTheEditAction() {
+        final List<String> saved = new ArrayList<>();
+        view.setEditAction((id, name, description, start, end) ->
+                saved.add(id + " " + name + " " + description + " " + start + " " + end));
+        view.setEditPrompt(form -> {
+            form.setEventName("Planning");
+            form.setDescription("Sprint planning");
+            form.setStart(MONDAY_9AM.plusHours(2));
+            form.setEnd(MONDAY_9AM.plusHours(3));
+            return true;
+        });
+        open(100, "Standup", "Daily sync", true, true);
+
+        view.pressEdit();
+
+        assertEquals(List.of("100 Planning Sprint planning 2026-11-23T11:00 2026-11-23T12:00"), saved);
+    }
+
+    @Test
+    void cancellingTheEditSavesNothing() {
+        final List<Integer> saved = new ArrayList<>();
+        view.setEditAction((id, name, description, start, end) -> saved.add(id));
+        view.setEditPrompt(form -> {
+            form.setEventName("Planning");
+            return false;
+        });
+        open(100, "Standup", "", true, true);
+
+        view.pressEdit();
+
+        assertTrue(saved.isEmpty());
+    }
+
+    @Test
+    void aRejectedEditKeepsTheFormOpenWithTheReasonUntilItIsFixed() {
+        final List<String> saved = new ArrayList<>();
+        final List<String> errorsShown = new ArrayList<>();
+        view.setEditAction((id, name, description, start, end) -> {
+            saved.add(name);
+            if (name.trim().isEmpty()) {
+                viewModel.getState().setErrorMessage(NAME_REQUIRED);
+            }
+        });
+        final String[] typed = {"", "Planning"};
+        final int[] round = {0};
+        view.setEditPrompt(form -> {
+            errorsShown.add(form.getErrorText());
+            form.setEventName(typed[round[0]++]);
+            return true;
+        });
+        open(100, "Standup", "", true, true);
+
+        view.pressEdit();
+
+        assertEquals(List.of("", "Planning"), saved);
+        assertEquals(List.of(" ", NAME_REQUIRED), errorsShown);
+    }
+
+    @Test
+    void givingUpAfterARejectedEditClearsTheReasonFromTheDialog() {
+        view.setEditAction((id, name, description, start, end) -> {
+            viewModel.getState().setErrorMessage(NAME_REQUIRED);
+            viewModel.firePropertyChanged();
+        });
+        final int[] round = {0};
+        view.setEditPrompt(form -> round[0]++ == 0);
+        open(100, "Standup", "", true, true);
+
+        view.pressEdit();
+
+        assertEquals(" ", view.getErrorText());
+        assertEquals("", viewModel.getState().getErrorMessage());
+    }
+
+    @Test
+    void aDayThatDoesNotExistIsCaughtBeforeAnythingIsSaved() {
+        final List<Integer> saved = new ArrayList<>();
+        final List<String> errorsShown = new ArrayList<>();
+        view.setEditAction((id, name, description, start, end) -> saved.add(id));
+        final int[] round = {0};
+        view.setEditPrompt(form -> {
+            errorsShown.add(form.getErrorText());
+            if (round[0]++ == 0) {
+                form.selectStartDay(2026, 2, 30);
+                return true;
+            }
+            return false;
+        });
+        open(100, "Standup", "", true, true);
+
+        view.pressEdit();
+
+        assertTrue(saved.isEmpty());
+        assertEquals(List.of(" ", "Please choose a date that exists."), errorsShown);
+    }
+
+    @Test
     void showsTheReasonAnActionFailedAndClearsItWhenThereIsNone() {
         open(100, "Standup", "", false);
         assertEquals(" ", view.getErrorText());
@@ -236,6 +378,8 @@ class EventViewTest {
         state.setDescription(description);
         state.setStartText("Mon Nov 23, 09:00");
         state.setEndText("Mon Nov 23, 10:00");
+        state.setStart(MONDAY_9AM);
+        state.setEnd(MONDAY_9AM.plusHours(1));
         state.setAuthorName("alice");
         state.setAttendeesText("alice, Bob");
         state.setAttending(attending);

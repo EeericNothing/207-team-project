@@ -33,6 +33,7 @@ public final class Main {
                     .addViewEventUseCase()
                     .addJoinLeaveEventUseCases()
                     .addDeleteEventUseCase()
+                    .addModifyEventUseCase()
                     .addAddEventUseCase()
                     .addLoginUseCase()
                     .addLogoutUseCase()

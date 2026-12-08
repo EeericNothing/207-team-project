@@ -18,6 +18,7 @@ import use_case.DataAccessException;
 import use_case.delete_event.DeleteEventDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.leave_event.LeaveEventDataAccessInterface;
+import use_case.modify_event.ModifyEventDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_event.ViewEventDataAccessInterface;
 
@@ -31,7 +32,7 @@ import use_case.view_event.ViewEventDataAccessInterface;
 public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface,
         CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface, AddEventDataAccessInterface,
         ViewEventDataAccessInterface, JoinEventDataAccessInterface, LeaveEventDataAccessInterface,
-        DeleteEventDataAccessInterface {
+        DeleteEventDataAccessInterface, ModifyEventDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
     private final Map<Integer, Event> events = new HashMap<>();
