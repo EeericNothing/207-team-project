@@ -23,8 +23,6 @@ As a calendar member, I want to open a shared calendar and view an event’s tim
 As a calendar member, I want to create, edit, or cancel events I organize and join or leave other members’ events so I can coordinate plans with my group.
 ### User Story 5
 As a user, I want to mark when I’m free and update my availability so my group can plan around my schedule.
-### User Story 6
-As a calendar member, I want to compare selected members’ free time, excluding events they attend, so I can find a time when our group can meet.
 
 ---
 ## Use Cases
