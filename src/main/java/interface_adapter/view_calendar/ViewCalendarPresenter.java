@@ -46,6 +46,7 @@ public class ViewCalendarPresenter implements ViewCalendarOutputBoundary {
         state.setMemberNames(new ArrayList<>(outputData.getMemberNames()));
         state.setEvents(toItems(outputData.getEvents()));
         state.setErrorMessage(null);
+        state.setRefreshRequested(false);
         calendarViewModel.firePropertyChanged();
 
         viewManagerModel.setState(calendarViewModel.getViewName());

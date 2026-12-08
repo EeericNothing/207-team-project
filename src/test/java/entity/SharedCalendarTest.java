@@ -31,6 +31,17 @@ class SharedCalendarTest {
     }
 
     @Test
+    void removingAnEventForgetsItAndLeavesTheOthers() {
+        final SharedCalendar calendar = new SharedCalendar(1, "Team", "pw", Set.of(1), List.of(5, 6));
+
+        calendar.removeEvent(5);
+        calendar.removeEvent(99);
+
+        assertFalse(calendar.hasEvent(5));
+        assertEquals(List.of(6), calendar.getEventIDs());
+    }
+
+    @Test
     void removingTheLastMemberLeavesItEmpty() {
         final SharedCalendar calendar = new SharedCalendar(1, "Team", "pw", Set.of(1), List.of());
 

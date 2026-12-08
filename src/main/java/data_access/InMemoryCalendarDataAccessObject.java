@@ -2,6 +2,7 @@ package data_access;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,19 +15,29 @@ import entity.SharedCalendar;
 import entity.TimeSlot;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
+import use_case.leave_calendar.LeaveCalendarDataAccessInterface;
 import use_case.add_event.AddEventDataAccessInterface;
 import use_case.DataAccessException;
+import use_case.delete_event.DeleteEventDataAccessInterface;
+import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface;
+import use_case.modify_event.ModifyEventDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_calendar.ViewMyCalendarDataAccessInterface;
+import use_case.view_event.ViewEventDataAccessInterface;
 
 /**
  * Keeps calendars, events and usernames in memory for the lifetime of the program.
  *
- * <p>The Calendar View tests run against this, and the app can use it with seed data
+ * <p>The Calendar View and Event View tests run against this, and the app can use it with seed data
  * to demo the calendar screen before the Supabase version exists. The two are meant to
  * be interchangeable: an interactor cannot tell which one it was given.</p>
  */
 public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface,
-        CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface, AddEventDataAccessInterface {
+        CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface, AddEventDataAccessInterface,
+        LeaveCalendarDataAccessInterface, ViewEventDataAccessInterface, JoinEventDataAccessInterface,
+        LeaveEventDataAccessInterface,
+        DeleteEventDataAccessInterface, ModifyEventDataAccessInterface, ViewMyCalendarDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
     private final Map<Integer, Event> events = new HashMap<>();
@@ -56,6 +67,38 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
         }
         calendar.addMember(userId);
         return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void leaveCalendar(int calendarId, int userId) {
+        final SharedCalendar calendar = calendars.get(calendarId);
+        if (calendar == null || !calendar.hasMember(userId)) {
+            return;
+        }
+
+        if (calendar.getMemberIds().size() == 1) {
+            calendar.getEventIDs().forEach(events::remove);
+            calendars.remove(calendarId);
+            return;
+        }
+
+        final List<Integer> remainingEventIds = new ArrayList<>(calendar.getEventIDs());
+        for (Integer eventId : calendar.getEventIDs()) {
+            final Event event = events.get(eventId);
+            if (event != null && event.getAuthorID() == userId) {
+                events.remove(eventId);
+                remainingEventIds.remove(eventId);
+            }
+            else if (event != null) {
+                event.getAttendeeIDs().remove(userId);
+            }
+        }
+
+        final Set<Integer> remainingMembers = new HashSet<>(calendar.getMemberIds());
+        remainingMembers.remove(userId);
+        saveCalendar(new SharedCalendar(calendarId, calendar.getCalendarName(), calendar.getCalendarPassword(),
+                remainingMembers, remainingEventIds));
     }
 
     /**
@@ -142,11 +185,53 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
     }
 
     @Override
+    public Event getEvent(int eventId) {
+        return events.get(eventId);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Event get(int eventId) {
+        return events.get(eventId);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void update(Event event) {
+        events.put(event.getId(), event);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The event also goes from every calendar that listed it, so no calendar is left pointing
+     * at an event that no longer exists.</p>
+     */
+    @Override
+    public void delete(int eventId) {
+        events.remove(eventId);
+        for (SharedCalendar calendar : calendars.values()) {
+            calendar.removeEvent(eventId);
+        }
+    }
+
+    @Override
     public List<Event> getEvents(List<Integer> eventIds) {
         final List<Event> found = new ArrayList<>();
         for (Integer eventId : eventIds) {
             final Event event = events.get(eventId);
             if (event != null) {
+                found.add(event);
+            }
+        }
+        return found;
+    }
+
+    @Override
+    public List<Event> getEventsForAttendee(int userId) {
+        final List<Event> found = new ArrayList<>();
+        for (Event event : events.values()) {
+            if (event.getAttendeeIDs().contains(userId)) {
                 found.add(event);
             }
         }

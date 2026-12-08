@@ -27,8 +27,11 @@ import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.modify_event.ModifyEventDataAccessInterface;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
+import use_case.leave_calendar.LeaveCalendarDataAccessInterface;
 import use_case.view_calendar.MemberCalendarsDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_calendar.ViewMyCalendarDataAccessInterface;
+import use_case.view_event.ViewEventDataAccessInterface;
 
 /**
  * Keeps shared calendars and their events in the project's Supabase database.
@@ -50,16 +53,19 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
  * set_event_attendees database function.</p>
  */
 public final class SupabaseCalendarDataAccessObject implements CreateCalendarDataAccessInterface,
-        JoinCalendarDataAccessInterface, ViewCalendarDataAccessInterface,
+        JoinCalendarDataAccessInterface, LeaveCalendarDataAccessInterface, ViewCalendarDataAccessInterface,
         AddEventDataAccessInterface, MemberCalendarsDataAccessInterface,
         JoinEventDataAccessInterface, LeaveEventDataAccessInterface,
-        ModifyEventDataAccessInterface, DeleteEventDataAccessInterface {
+        ModifyEventDataAccessInterface, DeleteEventDataAccessInterface, ViewEventDataAccessInterface,
+        ViewMyCalendarDataAccessInterface {
 
     private static final String CALENDARS = "shared_calendars";
     private static final String MEMBERSHIPS = "calendar_memberships";
     private static final String EVENTS = "events";
     private static final String EVENT_ATTENDEES = "event_attendees";
     private static final String USERS = "users";
+    private static final String EVENT_ATTENDEES = "event_attendees";
+    private static final String EVENT_ID = "event_id";
 
     private static final String ID = "id";
     private static final String NAME = "name";
@@ -147,6 +153,23 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
         return row.getBoolean("joined");
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public void leaveCalendar(int calendarId, int userId) {
+        if (userId <= 0) {
+            throw new DataAccessException("Leaving a calendar requires a stored user ID.");
+        }
+
+        final JSONObject arguments = new JSONObject()
+                .put("p_calendar_id", calendarId)
+                .put("p_user_id", userId);
+        client.callFunctionNoContent("leave_shared_calendar", arguments);
+        final SharedCalendar calendar = getCalendar(calendarId);
+        if (calendar != null && calendar.hasMember(userId)) {
+            throw new DataAccessException("Supabase still shows the user as a calendar member.");
+        }
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -177,6 +200,23 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
             }
         }
         return events;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Two requests: the user's attendance rows, then the events they name. An event's author
+     * is stored as an attendee when it is created, so this covers created and joined events.</p>
+     */
+    @Override
+    public List<Event> getEventsForAttendee(int userId) {
+        final JSONArray rows = client.selectWhereEquals(EVENT_ATTENDEES, USER_ID, String.valueOf(userId),
+                EVENT_ID);
+        final List<Integer> eventIds = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            eventIds.add(rows.getJSONObject(i).getInt(EVENT_ID));
+        }
+        return getEvents(eventIds);
     }
 
     /** {@inheritDoc} */
@@ -270,6 +310,16 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
         final Event stored = event.withId(assignedId);
         storeAttendees(stored);
         return stored;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The same single request as {@link #get(int)}, with the attendees embedded.</p>
+     */
+    @Override
+    public Event getEvent(int eventId) {
+        return get(eventId);
     }
 
     @Override

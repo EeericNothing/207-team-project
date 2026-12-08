@@ -91,4 +91,9 @@ public class SharedCalendar {
             eventIDs.add(eventId);
         }
     }
+
+    /** Removes an event identifier from this calendar if it is present. */
+    public void removeEvent(int eventId) {
+        eventIDs.remove(Integer.valueOf(eventId));
+    }
 }
