@@ -1,4 +1,4 @@
-package interface_adapter.event;
+package interface_adapter.leave_event;
 
 import use_case.leave_event.LeaveEventInputBoundary;
 import use_case.leave_event.LeaveEventInputData;

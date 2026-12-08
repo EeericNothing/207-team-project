@@ -34,35 +34,39 @@ import entity.User;
 import entity.UserFactory;
 import interface_adapter.ApplicationName;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.add_event.AddEventController;
+import interface_adapter.add_event.AddEventPresenter;
+import interface_adapter.add_event.AddEventViewModel;
 import interface_adapter.create_calendar.CreateCalendarController;
 import interface_adapter.create_calendar.CreateCalendarPresenter;
 import interface_adapter.create_calendar.CreateCalendarState;
 import interface_adapter.create_calendar.CreateCalendarViewModel;
+import interface_adapter.delete_event.DeleteEventController;
+import interface_adapter.delete_event.DeleteEventPresenter;
+import interface_adapter.delete_event.DeleteEventViewModel;
 import interface_adapter.filter_availability.FilterAvailabilityController;
 import interface_adapter.filter_availability.FilterAvailabilityPresenter;
 import interface_adapter.filter_availability.FilterAvailabilityViewModel;
 import interface_adapter.join_calendar.JoinCalendarController;
 import interface_adapter.join_calendar.JoinCalendarPresenter;
 import interface_adapter.join_calendar.JoinCalendarViewModel;
+import interface_adapter.join_event.JoinEventController;
+import interface_adapter.join_event.JoinEventPresenter;
+import interface_adapter.join_event.JoinEventViewModel;
 import interface_adapter.leave_calendar.LeaveCalendarController;
 import interface_adapter.leave_calendar.LeaveCalendarPresenter;
-import interface_adapter.event.AddEventController;
-import interface_adapter.event.AddEventPresenter;
-import interface_adapter.event.DeleteEventController;
-import interface_adapter.event.DeleteEventPresenter;
-import interface_adapter.event.EventViewModel;
-import interface_adapter.event.JoinEventController;
-import interface_adapter.event.JoinEventPresenter;
-import interface_adapter.event.LeaveEventController;
-import interface_adapter.event.LeaveEventPresenter;
-import interface_adapter.event.ModifyEventController;
-import interface_adapter.event.ModifyEventPresenter;
+import interface_adapter.leave_event.LeaveEventController;
+import interface_adapter.leave_event.LeaveEventPresenter;
+import interface_adapter.leave_event.LeaveEventViewModel;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
 import interface_adapter.login.LoginViewModel;
 import interface_adapter.logout.LogoutController;
 import interface_adapter.logout.LogoutPresenter;
+import interface_adapter.modify_event.ModifyEventController;
+import interface_adapter.modify_event.ModifyEventPresenter;
+import interface_adapter.modify_event.ModifyEventViewModel;
 import interface_adapter.notify_event.NotifyEventPresenter;
 import interface_adapter.notify_event.NotifyEventViewModel;
 import interface_adapter.set_availability.SetAvailabilityController;
@@ -71,8 +75,8 @@ import interface_adapter.set_availability.SetAvailabilityViewModel;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
-import interface_adapter.view_calendar.CalendarViewModel;
 import interface_adapter.view_calendar.CalendarState;
+import interface_adapter.view_calendar.CalendarViewModel;
 import interface_adapter.view_calendar.ViewCalendarController;
 import interface_adapter.view_calendar.ViewCalendarPresenter;
 import interface_adapter.view_calendar.ViewMyCalendarController;
@@ -232,8 +236,8 @@ public class AppBuilder {
     private ViewEventController viewEventController;
     private EventDialog eventDialog;
 
-    /** What joining, leaving, editing and deleting an event report to; the event dialog listens to it. */
-    private final EventViewModel eventViewModel = new EventViewModel();
+    /** Keeps the event dialog and calendar up to date after joining, leaving, editing or deleting an event. */
+    private RefreshEventDialogAfterAction refreshEventDialog;
 
     /**
      * Chooses where accounts are stored and prepares the window.
@@ -246,7 +250,7 @@ public class AppBuilder {
         final AppConfig config = AppConfig.load();
         emailService = new ResendEmailService(config.getEmailApiKey(), config.getEmailFrom());
         notificationFailureLog = new FileNotificationFailureLog(
-                Paths.get("data", "notification-failures.jsonl"));
+            Paths.get("data", "notification-failures.jsonl"));
         if (config.hasSupabase()) {
             final SupabaseClient userClient = new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey());
             final SupabaseUserDataAccessObject supabase = new SupabaseUserDataAccessObject(userClient, userFactory);
@@ -257,7 +261,7 @@ public class AppBuilder {
             notifyUserDataAccess = supabase;
 
             final SupabaseCalendarDataAccessObject supabaseCalendars = new SupabaseCalendarDataAccessObject(
-                    new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey()));
+                new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey()));
             calendarDataAccess = supabaseCalendars;
             myCalendarDataAccess = supabaseCalendars;
             createCalendarDataAccess = supabaseCalendars;
@@ -268,7 +272,7 @@ public class AppBuilder {
             memberCalendarsDataAccess = supabaseCalendars;
 
             final SupabaseAvailabilityDataAccessObject supabaseAvailability =
-                    new SupabaseAvailabilityDataAccessObject(userClient, supabaseCalendars);
+                new SupabaseAvailabilityDataAccessObject(userClient, supabaseCalendars);
             setAvailabilityDataAccess = supabaseAvailability;
             filterAvailabilityDataAccess = supabaseAvailability;
             viewEventDataAccess = supabaseCalendars;
@@ -296,7 +300,7 @@ public class AppBuilder {
             memberCalendarsDataAccess = userId -> List.of();
 
             final FileAvailabilityDataAccessObject localAvailability = new FileAvailabilityDataAccessObject(
-                    Paths.get("data", "availability.json"), inMemory, inMemory, demo);
+                Paths.get("data", "availability.json"), inMemory, inMemory, demo);
             setAvailabilityDataAccess = localAvailability;
             filterAvailabilityDataAccess = localAvailability;
             viewEventDataAccess = demo;
@@ -353,9 +357,9 @@ public class AppBuilder {
      */
     public AppBuilder addSignupUseCase() {
         final SignupOutputBoundary signupPresenter =
-                new SignupPresenter(signupViewModel, viewManagerModel, loginViewModel.getViewName());
+            new SignupPresenter(signupViewModel, viewManagerModel, loginViewModel.getViewName());
         final SignupInputBoundary signupInteractor =
-                new SignupInteractor(signupDataAccess, signupPresenter, userFactory, passwordHasher);
+            new SignupInteractor(signupDataAccess, signupPresenter, userFactory, passwordHasher);
         signupView.setSignupController(new SignupController(signupInteractor));
         return this;
     }
@@ -368,18 +372,18 @@ public class AppBuilder {
      */
     public AppBuilder addLoginUseCase() {
         final LoginOutputBoundary basePresenter = new LoginPresenter(loginViewModel, loggedInViewModel,
-                viewManagerModel, signupViewModel.getViewName());
+            viewManagerModel, signupViewModel.getViewName());
         final LoginOutputBoundary loginPresenter;
         if (demoCalendarStore == null) {
             loginPresenter = new ShowPersonalCalendarAfterLogin(basePresenter, this::openPersonalCalendar);
         }
         else {
             loginPresenter = new AdmitToDemoCalendar(
-                    new OpenCalendarAfterLogin(basePresenter, viewCalendarController, DemoCalendarData.CALENDAR_ID),
-                    demoCalendarStore, currentUserDataAccess);
+                new OpenCalendarAfterLogin(basePresenter, viewCalendarController, DemoCalendarData.CALENDAR_ID),
+                demoCalendarStore, currentUserDataAccess);
         }
         final LoginInputBoundary loginInteractor =
-                new LoginInteractor(loginDataAccess, loginPresenter, passwordHasher);
+            new LoginInteractor(loginDataAccess, loginPresenter, passwordHasher);
         loginView.setLoginController(new LoginController(loginInteractor));
         return this;
     }
@@ -392,9 +396,9 @@ public class AppBuilder {
      */
     public AppBuilder addLogoutUseCase() {
         final LogoutOutputBoundary logoutPresenter =
-                new LogoutPresenter(loggedInViewModel, loginViewModel, viewManagerModel);
+            new LogoutPresenter(loggedInViewModel, loginViewModel, viewManagerModel);
         final LogoutInputBoundary logoutInteractor =
-                new LogoutInteractor(logoutDataAccess, logoutPresenter);
+            new LogoutInteractor(logoutDataAccess, logoutPresenter);
         final LogoutController logoutController = new LogoutController(logoutInteractor);
         loggedInView.setLogoutController(logoutController);
         calendarView.setLogoutAction(() -> {
@@ -413,7 +417,7 @@ public class AppBuilder {
         final SetAvailabilityViewModel viewModel = new SetAvailabilityViewModel();
         final SetAvailabilityPresenter presenter = new SetAvailabilityPresenter(viewModel);
         final SetAvailabilityController controller = new SetAvailabilityController(
-                new SetAvailabilityInteractor(currentUserDataAccess, setAvailabilityDataAccess, presenter));
+            new SetAvailabilityInteractor(currentUserDataAccess, setAvailabilityDataAccess, presenter));
         editAvailabilityView = new EditAvailabilityView(viewModel, controller);
         editAvailabilityView.setBackAction(this::showCalendarScreen);
         cardPanel.add(editAvailabilityView, editAvailabilityView.getViewName());
@@ -435,9 +439,9 @@ public class AppBuilder {
     public AppBuilder addFilterAvailabilityUseCase() {
         filterAvailabilityViewModel = new FilterAvailabilityViewModel();
         final FilterAvailabilityPresenter presenter =
-                new FilterAvailabilityPresenter(filterAvailabilityViewModel);
+            new FilterAvailabilityPresenter(filterAvailabilityViewModel);
         final FilterAvailabilityController controller = new FilterAvailabilityController(
-                new FilterAvailabilityInteractor(currentUserDataAccess, filterAvailabilityDataAccess, presenter));
+            new FilterAvailabilityInteractor(currentUserDataAccess, filterAvailabilityDataAccess, presenter));
         if (calendarView != null) {
             calendarView.setAvailabilityFilter(controller, filterAvailabilityViewModel);
         }
@@ -453,7 +457,7 @@ public class AppBuilder {
         notifyEventViewModel = new NotifyEventViewModel();
         final NotifyEventPresenter presenter = new NotifyEventPresenter(notifyEventViewModel);
         eventNotifier = new NotifyEventInteractor(
-                notifyUserDataAccess, emailService, notificationFailureLog, presenter);
+            notifyUserDataAccess, emailService, notificationFailureLog, presenter);
         return this;
     }
 
@@ -510,37 +514,39 @@ public class AppBuilder {
      */
     public AppBuilder addViewCalendarUseCase() {
         final ViewCalendarOutputBoundary viewCalendarPresenter =
-                new ViewCalendarPresenter(calendarViewModel, viewManagerModel);
+            new ViewCalendarPresenter(calendarViewModel, viewManagerModel);
         final ViewCalendarInputBoundary viewCalendarInteractor =
-                new ViewCalendarInteractor(calendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
+            new ViewCalendarInteractor(calendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
         viewCalendarController = new ViewCalendarController(viewCalendarInteractor);
         final ViewMyCalendarInputBoundary viewMyCalendarInteractor =
-                new ViewMyCalendarInteractor(myCalendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
+            new ViewMyCalendarInteractor(myCalendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
         viewMyCalendarController = new ViewMyCalendarController(viewMyCalendarInteractor);
         calendarView.setSidebarActions(this::showPersonalCalendar, viewCalendarController::execute,
-                this::showCreateCalendarDialog, this::showJoinCalendarDialog);
+            this::showCreateCalendarDialog, this::showJoinCalendarDialog);
         calendarViewModel.addPropertyChangeListener(event -> refreshCalendarSidebar());
         final LeaveCalendarPresenter leavePresenter = new LeaveCalendarPresenter(calendarViewModel);
         final LeaveCalendarInteractor leaveInteractor =
-                new LeaveCalendarInteractor(currentUserDataAccess, leaveCalendarDataAccess, leavePresenter);
+            new LeaveCalendarInteractor(currentUserDataAccess, leaveCalendarDataAccess, leavePresenter);
         final LeaveCalendarController leaveController = new LeaveCalendarController(leaveInteractor);
         calendarView.setLeaveCalendarAction(leaveController::execute);
         return this;
     }
 
     public AppBuilder addAddEventUseCase() {
+        final AddEventViewModel addEventViewModel = new AddEventViewModel();
         final AddEventOutputBoundary addEventPresenter =
-                new AddEventPresenter(calendarViewModel, viewCalendarController);
+            new AddEventPresenter(addEventViewModel, calendarViewModel, viewCalendarController);
 
         final AddEventInputBoundary addEventInteractor =
-                new AddEventInteractor(
-                        addEventDataAccess,
-                        currentUserDataAccess,
-                        addEventPresenter
-                );
+            new AddEventInteractor(
+                addEventDataAccess,
+                currentUserDataAccess,
+                addEventPresenter
+            );
 
         calendarView.setAddEventController(
-                new AddEventController(addEventInteractor)
+            new AddEventController(addEventInteractor),
+            addEventViewModel
         );
 
         return this;
@@ -557,17 +563,17 @@ public class AppBuilder {
         viewEventViewModel = new ViewEventViewModel();
         eventDialog = new EventDialog(calendarView, viewEventViewModel);
         calendarView.setRefreshAction(
-                this::reloadShownCalendar);
+            this::reloadShownCalendar);
 
         final ViewEventOutputBoundary viewEventPresenter =
-                new ViewEventPresenter(viewEventViewModel, calendarViewModel);
+            new ViewEventPresenter(viewEventViewModel, calendarViewModel);
         final ViewEventInputBoundary viewEventInteractor =
-                new ViewEventInteractor(viewEventDataAccess, currentUserDataAccess, viewEventPresenter);
+            new ViewEventInteractor(viewEventDataAccess, currentUserDataAccess, viewEventPresenter);
         viewEventController = new ViewEventController(viewEventInteractor);
         calendarView.addEventSelectionListener(this::openEvent);
 
-        eventViewModel.addPropertyChangeListener(new RefreshEventDialogAfterAction(eventViewModel,
-                viewEventViewModel, eventDialog::close, this::openEvent, this::reloadCalendar));
+        refreshEventDialog = new RefreshEventDialogAfterAction(viewEventViewModel, eventDialog::close,
+            this::openEvent, this::reloadCalendar);
         return this;
     }
 
@@ -580,12 +586,18 @@ public class AppBuilder {
      * @return this builder
      */
     public AppBuilder addJoinLeaveEventUseCases() {
+        final JoinEventViewModel joinEventViewModel = new JoinEventViewModel();
         final JoinEventController joinEventController = new JoinEventController(
-                new JoinEventInteractor(joinEventDataAccess, currentUserDataAccess,
-                        new JoinEventPresenter(eventViewModel)));
+            new JoinEventInteractor(joinEventDataAccess, currentUserDataAccess,
+                new JoinEventPresenter(joinEventViewModel)));
+        refreshEventDialog.watch(joinEventViewModel);
+
+        final LeaveEventViewModel leaveEventViewModel = new LeaveEventViewModel();
         final LeaveEventController leaveEventController = new LeaveEventController(
-                new LeaveEventInteractor(leaveEventDataAccess, currentUserDataAccess,
-                        new LeaveEventPresenter(eventViewModel)));
+            new LeaveEventInteractor(leaveEventDataAccess, currentUserDataAccess,
+                new LeaveEventPresenter(leaveEventViewModel)));
+        refreshEventDialog.watch(leaveEventViewModel);
+
         eventDialog.setJoinAction(joinEventController::execute);
         eventDialog.setLeaveAction(leaveEventController::execute);
         return this;
@@ -598,9 +610,11 @@ public class AppBuilder {
      * @return this builder
      */
     public AppBuilder addDeleteEventUseCase() {
+        final DeleteEventViewModel deleteEventViewModel = new DeleteEventViewModel();
         final DeleteEventController deleteEventController = new DeleteEventController(
-                new DeleteEventInteractor(deleteEventDataAccess, currentUserDataAccess,
-                        new DeleteEventPresenter(eventViewModel)));
+            new DeleteEventInteractor(deleteEventDataAccess, currentUserDataAccess,
+                new DeleteEventPresenter(deleteEventViewModel)));
+        refreshEventDialog.watch(deleteEventViewModel);
         eventDialog.setDeleteAction(deleteEventController::execute);
         return this;
     }
@@ -614,9 +628,11 @@ public class AppBuilder {
      * @return this builder
      */
     public AppBuilder addModifyEventUseCase() {
+        final ModifyEventViewModel modifyEventViewModel = new ModifyEventViewModel();
         final ModifyEventController modifyEventController = new ModifyEventController(
-                new ModifyEventInteractor(modifyEventDataAccess, currentUserDataAccess,
-                        new ModifyEventPresenter(eventViewModel)));
+            new ModifyEventInteractor(modifyEventDataAccess, currentUserDataAccess,
+                new ModifyEventPresenter(modifyEventViewModel)));
+        refreshEventDialog.watch(modifyEventViewModel);
         eventDialog.setEditAction(modifyEventController::execute);
         return this;
     }
@@ -662,7 +678,7 @@ public class AppBuilder {
         final User user = currentUserDataAccess.getCurrentUser();
         if (demoCalendarStore != null) {
             calendarView.setSharedCalendars(user == null
-                    ? Map.of() : demoCalendarStore.getCalendarsForMember(user.getId()));
+                ? Map.of() : demoCalendarStore.getCalendarsForMember(user.getId()));
             return;
         }
         final Map<Integer, String> calendars = new LinkedHashMap<>();
@@ -695,11 +711,11 @@ public class AppBuilder {
         createViewModel.addPropertyChangeListener(event -> error.setText(createViewModel.getState().getErrorMessage()));
         final CreateCalendarPresenter presenter = new CreateCalendarPresenter(createViewModel);
         final CreateCalendarController controller = new CreateCalendarController(
-                new CreateCalendarInteractor(currentUserDataAccess, createCalendarDataAccess, passwordHasher, presenter));
+            new CreateCalendarInteractor(currentUserDataAccess, createCalendarDataAccess, passwordHasher, presenter));
 
         final Object[] options = {"Create", "Cancel"};
         while (JOptionPane.showOptionDialog(calendarView, form, "Create calendar",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]) == 0) {
+            JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]) == 0) {
             final char[] enteredPassword = password.getPassword();
             try {
                 controller.execute(name.getText(), new String(enteredPassword));
@@ -728,7 +744,7 @@ public class AppBuilder {
         final JoinCalendarViewModel viewModel = new JoinCalendarViewModel();
         final JoinCalendarPresenter presenter = new JoinCalendarPresenter(viewCalendarController, viewModel);
         final JoinCalendarController controller = new JoinCalendarController(
-                new JoinCalendarInteractor(currentUserDataAccess, joinCalendarDataAccess, passwordHasher, presenter));
+            new JoinCalendarInteractor(currentUserDataAccess, joinCalendarDataAccess, passwordHasher, presenter));
         new JoinCalendarDialog(controller, viewModel).show(calendarView);
     }
 

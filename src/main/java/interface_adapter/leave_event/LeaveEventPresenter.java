@@ -1,4 +1,4 @@
-package interface_adapter.event;
+package interface_adapter.leave_event;
 
 import use_case.leave_event.LeaveEventOutputBoundary;
 import use_case.leave_event.LeaveEventOutputData;
@@ -8,15 +8,15 @@ import use_case.leave_event.LeaveEventOutputData;
  */
 public class LeaveEventPresenter implements LeaveEventOutputBoundary {
 
-    private final EventViewModel eventViewModel;
+    private final LeaveEventViewModel viewModel;
 
     /**
      * Creates the presenter.
      *
-     * @param eventViewModel the state the event screens show
+     * @param viewModel the state the event screens show
      */
-    public LeaveEventPresenter(EventViewModel eventViewModel) {
-        this.eventViewModel = eventViewModel;
+    public LeaveEventPresenter(LeaveEventViewModel viewModel) {
+        this.viewModel = viewModel;
     }
 
     @Override
@@ -28,12 +28,12 @@ public class LeaveEventPresenter implements LeaveEventOutputBoundary {
         else {
             message = "You left the event.";
         }
-        eventViewModel.succeeded(message, response.getEventId(), response.getEventName(),
-                response.isEventDeleted());
+        viewModel.succeeded(message, response.getEventId(), response.getEventName(),
+            response.isEventDeleted());
     }
 
     @Override
     public void prepareFailView(String errorMessage) {
-        eventViewModel.failed(errorMessage);
+        viewModel.failed(errorMessage);
     }
 }

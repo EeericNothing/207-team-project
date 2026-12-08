@@ -19,9 +19,9 @@ import entity.CommonUserFactory;
 import entity.Event;
 import entity.SharedCalendar;
 import entity.TimeSlot;
-import interface_adapter.event.EventViewModel;
-import interface_adapter.event.ModifyEventController;
-import interface_adapter.event.ModifyEventPresenter;
+import interface_adapter.modify_event.ModifyEventController;
+import interface_adapter.modify_event.ModifyEventPresenter;
+import interface_adapter.modify_event.ModifyEventViewModel;
 import interface_adapter.view_calendar.CalendarViewModel;
 import interface_adapter.view_event.ViewEventController;
 import interface_adapter.view_event.ViewEventPresenter;
@@ -56,22 +56,22 @@ class EditEventFromDialogTest {
         store.saveUsername(ALICE_ID, "alice");
         store.saveUsername(BOB_ID, "Bob");
         store.saveCalendar(new SharedCalendar(CALENDAR_ID, "CSC207 team", "secret",
-                Set.of(ALICE_ID, BOB_ID), List.of(EVENT_ID)));
+            Set.of(ALICE_ID, BOB_ID), List.of(EVENT_ID)));
         store.saveEvent(new Event(EVENT_ID, "Standup", "Daily sync",
-                new TimeSlot(MONDAY_9AM, MONDAY_9AM.plusHours(1)), ALICE_ID));
+            new TimeSlot(MONDAY_9AM, MONDAY_9AM.plusHours(1)), ALICE_ID));
 
         viewEventViewModel = new ViewEventViewModel();
         view = new EventView(viewEventViewModel);
         viewEventController = new ViewEventController(new ViewEventInteractor(store, session,
-                new ViewEventPresenter(viewEventViewModel, new CalendarViewModel())));
+            new ViewEventPresenter(viewEventViewModel, new CalendarViewModel())));
 
-        final EventViewModel eventViewModel = new EventViewModel();
+        final ModifyEventViewModel modifyEventViewModel = new ModifyEventViewModel();
         calendarReloads = new ArrayList<>();
-        eventViewModel.addPropertyChangeListener(new RefreshEventDialogAfterAction(eventViewModel,
-                viewEventViewModel, () -> { }, id -> viewEventController.execute(id, CALENDAR_ID),
-                message -> calendarReloads.add(String.valueOf(message))));
+        new RefreshEventDialogAfterAction(viewEventViewModel, () -> { },
+            id -> viewEventController.execute(id, CALENDAR_ID),
+            message -> calendarReloads.add(String.valueOf(message))).watch(modifyEventViewModel);
         final ModifyEventController modifyEventController = new ModifyEventController(
-                new ModifyEventInteractor(store, session, new ModifyEventPresenter(eventViewModel)));
+            new ModifyEventInteractor(store, session, new ModifyEventPresenter(modifyEventViewModel)));
         view.setEditAction(modifyEventController::execute);
     }
 

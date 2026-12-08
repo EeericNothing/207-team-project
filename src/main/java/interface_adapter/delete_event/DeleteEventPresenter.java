@@ -1,4 +1,4 @@
-package interface_adapter.event;
+package interface_adapter.delete_event;
 
 import use_case.delete_event.DeleteEventOutputBoundary;
 import use_case.delete_event.DeleteEventOutputData;
@@ -8,24 +8,24 @@ import use_case.delete_event.DeleteEventOutputData;
  */
 public class DeleteEventPresenter implements DeleteEventOutputBoundary {
 
-    private final EventViewModel eventViewModel;
+    private final DeleteEventViewModel viewModel;
 
     /**
      * Creates the presenter.
      *
-     * @param eventViewModel the state the event screens show
+     * @param viewModel the state the event screens show
      */
-    public DeleteEventPresenter(EventViewModel eventViewModel) {
-        this.eventViewModel = eventViewModel;
+    public DeleteEventPresenter(DeleteEventViewModel viewModel) {
+        this.viewModel = viewModel;
     }
 
     @Override
     public void prepareSuccessView(DeleteEventOutputData response) {
-        eventViewModel.succeeded("Event deleted.", response.getEventId(), response.getEventName(), true);
+        viewModel.succeeded("Event deleted.", response.getEventId(), response.getEventName());
     }
 
     @Override
     public void prepareFailView(String errorMessage) {
-        eventViewModel.failed(errorMessage);
+        viewModel.failed(errorMessage);
     }
 }

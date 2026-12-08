@@ -1,4 +1,4 @@
-package interface_adapter.event;
+package interface_adapter.delete_event;
 
 import use_case.delete_event.DeleteEventInputBoundary;
 import use_case.delete_event.DeleteEventInputData;
