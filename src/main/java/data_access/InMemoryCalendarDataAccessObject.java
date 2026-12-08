@@ -2,6 +2,7 @@ package data_access;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,7 @@ import entity.Event;
 import entity.SharedCalendar;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
+import use_case.leave_calendar.LeaveCalendarDataAccessInterface;
 import use_case.add_event.AddEventDataAccessInterface;
 import use_case.DataAccessException;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
@@ -27,6 +29,7 @@ import use_case.view_event.ViewEventDataAccessInterface;
  */
 public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessInterface,
         CreateCalendarDataAccessInterface, JoinCalendarDataAccessInterface, AddEventDataAccessInterface,
+        LeaveCalendarDataAccessInterface,
         ViewEventDataAccessInterface {
 
     private final Map<Integer, SharedCalendar> calendars = new HashMap<>();
@@ -57,6 +60,38 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
         }
         calendar.addMember(userId);
         return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void leaveCalendar(int calendarId, int userId) {
+        final SharedCalendar calendar = calendars.get(calendarId);
+        if (calendar == null || !calendar.hasMember(userId)) {
+            return;
+        }
+
+        if (calendar.getMemberIds().size() == 1) {
+            calendar.getEventIDs().forEach(events::remove);
+            calendars.remove(calendarId);
+            return;
+        }
+
+        final List<Integer> remainingEventIds = new ArrayList<>(calendar.getEventIDs());
+        for (Integer eventId : calendar.getEventIDs()) {
+            final Event event = events.get(eventId);
+            if (event != null && event.getAuthorID() == userId) {
+                events.remove(eventId);
+                remainingEventIds.remove(eventId);
+            }
+            else if (event != null) {
+                event.getAttendeeIDs().remove(userId);
+            }
+        }
+
+        final Set<Integer> remainingMembers = new HashSet<>(calendar.getMemberIds());
+        remainingMembers.remove(userId);
+        saveCalendar(new SharedCalendar(calendarId, calendar.getCalendarName(), calendar.getCalendarPassword(),
+                remainingMembers, remainingEventIds));
     }
 
     /**
