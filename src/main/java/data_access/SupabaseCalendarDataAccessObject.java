@@ -64,7 +64,6 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
     private static final String EVENTS = "events";
     private static final String EVENT_ATTENDEES = "event_attendees";
     private static final String USERS = "users";
-    private static final String EVENT_ATTENDEES = "event_attendees";
     private static final String EVENT_ID = "event_id";
 
     private static final String ID = "id";
