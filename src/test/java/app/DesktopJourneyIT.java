@@ -449,6 +449,23 @@ class DesktopJourneyIT {
     @AfterEach
     void closeWindowsAndRecordTheLastStep() throws Exception {
         System.out.println("Desktop journey last step: " + step);
+        edt(() -> {
+            System.out.println("Focus owner: "
+                    + KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
+            for (Window window : Window.getWindows()) {
+                if (window.isShowing()) {
+                    System.out.println("Visible window: " + window.getClass().getName()
+                            + " focused=" + window.isFocused() + " active=" + window.isActive()
+                            + " title=" + (window instanceof Dialog ? ((Dialog) window).getTitle() : "application"));
+                    for (JTextField field : components(window, JTextField.class)) {
+                        System.out.println("Text field: showing=" + field.isShowing()
+                                + " focusable=" + field.isFocusable() + " enabled=" + field.isEnabled()
+                                + " bounds=" + field.getBounds());
+                    }
+                }
+            }
+            return null;
+        });
         if (robot != null) {
             screenshot("last-state");
         }
