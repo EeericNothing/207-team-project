@@ -3,6 +3,7 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -17,6 +18,8 @@ import java.util.Arrays;
 import java.util.Locale;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -101,29 +104,37 @@ public final class EditAvailabilityView extends JPanel implements PropertyChange
     private JPanel buildHeader() {
         final JPanel header = clearPanel(new BorderLayout(PADDING, GAP));
 
-        final JPanel titleRow = clearPanel(new BorderLayout(GAP, 0));
+        final JPanel titleRow = clearPanel(new BorderLayout());
+        titleRow.setLayout(new BoxLayout(titleRow, BoxLayout.X_AXIS));;
         final JLabel title = new JLabel(SetAvailabilityViewModel.TITLE_LABEL);
         title.setFont(UiTheme.HEADING);
         title.setForeground(UiTheme.TEXT);
 
-        final JPanel left = clearPanel(new FlowLayout(FlowLayout.LEFT, GAP, 0));
         backButton.setVisible(false);
         backButton.addActionListener(event -> {
             if (backAction != null && confirmDiscardIfDirty("Leave availability editor")) {
                 backAction.run();
             }
         });
-        left.add(backButton);
-        left.add(title);
-        titleRow.add(left, BorderLayout.WEST);
-
-        final JPanel right = clearPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
         cancelButton.addActionListener(event -> discardChanges());
         saveButton.addActionListener(event -> saveDraft());
-        right.add(cancelButton);
-        right.add(saveButton);
-        titleRow.add(right, BorderLayout.EAST);
-
+        final int buttonHeight = Math.max(
+            cancelButton.getPreferredSize().height,
+            saveButton.getPreferredSize().height);
+        cancelButton.setPreferredSize(new Dimension(cancelButton.getPreferredSize().width, buttonHeight));
+        saveButton.setPreferredSize(new Dimension(saveButton.getPreferredSize().width, buttonHeight));
+        backButton.setAlignmentY(Component.CENTER_ALIGNMENT);
+        title.setAlignmentY(Component.CENTER_ALIGNMENT);
+        cancelButton.setAlignmentY(Component.CENTER_ALIGNMENT);
+        saveButton.setAlignmentY(Component.CENTER_ALIGNMENT);
+        titleRow.add(backButton);
+        titleRow.add(Box.createHorizontalStrut(GAP));
+        titleRow.add(title);
+        titleRow.add(Box.createHorizontalGlue());
+        titleRow.add(cancelButton);
+        titleRow.add(Box.createHorizontalStrut(GAP));
+        titleRow.add(saveButton);
+        
         final JButton previous = new SecondaryButton(SetAvailabilityViewModel.PREVIOUS_WEEK_LABEL);
         previous.addActionListener(event -> shiftWeek(-1));
         final JButton today = new SecondaryButton(SetAvailabilityViewModel.THIS_WEEK_LABEL);
