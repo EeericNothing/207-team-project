@@ -23,8 +23,6 @@ As a calendar member, I want to open a shared calendar and view an event’s tim
 As a calendar member, I want to create, edit, or cancel events I organize and join or leave other members’ events so I can coordinate plans with my group.
 ### User Story 5
 As a user, I want to mark when I’m free and update my availability so my group can plan around my schedule.
-### User Story 6
-As a calendar member, I want to compare selected members’ free time, excluding events they attend, so I can find a time when our group can meet.
 
 ---
 ## Use Cases
@@ -439,19 +437,17 @@ Postconditions: the overlay reflects the selected members' effective free time. 
 ---
 ## Minimal Viable Product (MVP)
 
-The MVP comprises the fifteen use cases above. Ishaan owns availability editing
-and filtering (UC4 and UC15). Email notifications (former UC16) are out of scope;
-no email service, sender domain, or email API key is required. Account email
-addresses remain part of signup and uniqueness checks. Event changes appear
-when the calendar is refreshed or reopened.
+The MVP lets a group find a time to meet, schedule an event on a shared
+calendar, and track who is attending.
 
-| Team Member | MVP Use Case |
-|-------------|--------------|
-| Eric | 5,6,7 |
-| Shawn | 9,10,11,12,14 |
-| Rocky | 8,13 |
-| Berk | 1,2,3 |
-| Ishaan | 4,15 |
+| Feature | What users can do | Use Cases | Team Member |
+|---------|-------------------|-----------|-------------|
+| Accounts | Sign up with an email address, log in, and log out. | 1–3 | Berk |
+| Shared calendars | Create a calendar, join one with its ID and password, or leave it. | 5–7 | Eric |
+| Calendar and event views | Open a calendar and inspect event details and attendees. | 8, 13 | Rocky |
+| Event management | Create events, edit or delete events they created, and join or leave events. | 9–12, 14 | Shawn |
+| Availability | Record personal free time and filter a shared calendar by selected members' availability, including slots when everyone is free. | 4, 15 | Ishaan |
+
 ---
 ## Entities
 ### User: 
@@ -477,36 +473,55 @@ userIDs: Set<int>, eventIDs: ArrayList<int>)
 information about our users and calendars**
 ---
 ## Design Diagrams
-The [implementation notes](docs/ishaan-use-cases.md) describe the dependency boundaries and acceptance criteria.
+
+### Join Calendar (UC6)
+
+This example shows how the join dialog sends input through the controller to
+the interactor. The interactor uses interfaces for session and calendar access
+and reports the result through the output boundary. The presenter opens the
+shared calendar on success or updates the dialog's view model with an error.
+
+![Join Calendar UML class diagram](docs/join-calendar-uml.png)
+
 ---
 ## How to Run
 
-Ishaan's UC4 and UC15 implementation, acceptance criteria, architecture,
-configuration and verification instructions are documented in
-[Availability editing and filtering](docs/ishaan-use-cases.md).
+Install a JDK (Java 11 or newer) and Maven. Run the commands from the repository
+root using a desktop environment, since the application opens a Swing window.
 
-See the [whole-project integration review and database setup](docs/integration-review.md)
-for the complete verification path and shared Supabase upgrades.
+### Demo mode
 
-![Availability editor with saved free time and attended-event markers](docs/availability-editor.png)
+Start the app with no `config.properties` file or with the example values still
+in place. Sign up and then log in with the account you created. Demo mode opens
+a sample shared calendar. Accounts, calendars, memberships, and event changes
+last for the current process. Saved availability is stored locally in
+`data/availability.json` under the username.
 
-You need Java 11 or newer and Maven.
+### Supabase mode
 
-1. Copy `config.properties.example` to `config.properties` and fill in the two
-   Supabase values. Ask the team for them; they are not in the repository.
-   Without this file the program still runs, but accounts last only as long as
-   the program does.
-2. Build and start it:
+1. Copy [config.properties.example](config.properties.example) to
+   `config.properties` in the repository root.
+2. Set `supabase.url` to the team project's URL and `supabase.key` to its
+   publishable (anon) key. Keep the local configuration out of Git.
+3. If you are setting up a fresh Supabase project, run [db/schema.sql](db/schema.sql)
+   once in the SQL Editor before launching. The team's existing project can use
+   its configured schema.
 
-       mvn clean package
-       java -jar target/TeamProject-1.0-SNAPSHOT.jar
+### Build and launch
 
-   From IntelliJ you can instead run `app.Main` directly.
+```sh
+mvn clean package
+java -jar target/TeamProject-1.0-SNAPSHOT.jar
+```
 
-To see the style report and the tests on their own:
+In IntelliJ, open the project as a Maven project and run `app.Main` with the
+repository root as the working directory.
 
-       mvn test
-       mvn checkstyle:check
+Run the tests or Checkstyle separately with `mvn test` or `mvn checkstyle:check`.
+If your environment blocks local loopback connections, the Supabase client
+tests can fail during setup. To build the demo JAR in that environment, use
+`mvn -DskipTests clean package`.
+
 ---
 ## Notes
 [Any additional project information.]
