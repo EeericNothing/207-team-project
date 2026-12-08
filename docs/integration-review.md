@@ -22,7 +22,7 @@ failure flows. The course/design mapping is in [Ishaan's implementation notes](i
 
 ## Verification
 
-[GitHub Actions run](https://github.com/EeericNothing/207-team-project/actions/runs/48143378099)
+[GitHub Actions run](https://github.com/EeericNothing/207-team-project/actions/runs/48144935441)
 verifies the cumulative change against main:
 
 - Full Java 11 `mvn --batch-mode clean verify`: **335 tests**, no failures,
@@ -73,9 +73,18 @@ policy creation deliberately fails when those policies already exist.
 The fresh schema also enforces case-insensitive email uniqueness. An existing
 project needs a separate duplicate-email audit before adding that index.
 
-Repository scripts are not deployed automatically. Read-only inspection on
-December 8, 2026 confirmed the missing availability column and UPDATE policy
-in the team project. Live deployment status must be checked separately from CI.
+The three existing-database upgrades were applied together in one transaction
+to the team project on December 8, 2026. Post-upgrade checks confirmed all seven
+new helpers/event functions use caller permissions, availability updates work
+for both app roles, and anon password/email updates remain denied.
+
+A live transaction using the `anon` role created two temporary accounts and
+exercised availability saving, calendar creation/joining, event creation,
+attendance changes, editing, current cancellation snapshots, and calendar
+departure. All checks passed; the transaction was rolled back. The original
+**12 accounts and 4 events** remained. No real user records were edited, no
+fixture records persisted, and no emails were sent. Identity sequences may
+advance during a rolled-back verification, which does not affect existing IDs.
 
 ## Remaining operating limits
 
