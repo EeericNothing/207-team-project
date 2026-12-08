@@ -132,30 +132,12 @@ begin
 end;
 $$;
 
-create or replace function public.leave_calendar_with_events(p_calendar_id integer, p_user_id bigint)
-returns table(event_data jsonb) language plpgsql security invoker set search_path = ''
-as $$
-begin
-    perform pg_catalog.pg_advisory_xact_lock(207, p_calendar_id);
-    if not exists(select 1 from public.calendar_memberships
-                  where calendar_id = p_calendar_id and user_id = p_user_id) then return; end if;
-    return query select public.overlap_event_snapshot(event.id)
-                 from public.events event where event.calendar_id = p_calendar_id and event.author_id = p_user_id;
-    perform public.leave_shared_calendar(p_calendar_id, p_user_id);
-    if exists(select 1 from public.calendar_memberships
-              where calendar_id = p_calendar_id and user_id = p_user_id) then
-        raise exception 'Calendar departure was not confirmed';
-    end if;
-end;
-$$;
-
 revoke all on function public.overlap_event_snapshot(integer) from public;
 revoke all on function public.overlap_lock_event(integer) from public;
 revoke all on function public.create_calendar_event(integer,bigint,text,text,timestamptz,timestamptz,bigint[]) from public;
 revoke all on function public.update_calendar_event(integer,bigint,text,text,timestamptz,timestamptz) from public;
 revoke all on function public.set_calendar_event_attendance(integer,bigint,boolean) from public;
 revoke all on function public.cancel_calendar_event(integer,bigint) from public;
-revoke all on function public.leave_calendar_with_events(integer,bigint) from public;
 grant execute on function public.overlap_event_snapshot(integer) to anon, authenticated;
 grant execute on function public.overlap_lock_event(integer) to anon, authenticated;
 grant execute on function public.create_calendar_event(integer,bigint,text,text,timestamptz,timestamptz,bigint[])
@@ -164,7 +146,6 @@ grant execute on function public.update_calendar_event(integer,bigint,text,text,
     to anon, authenticated;
 grant execute on function public.set_calendar_event_attendance(integer,bigint,boolean) to anon, authenticated;
 grant execute on function public.cancel_calendar_event(integer,bigint) to anon, authenticated;
-grant execute on function public.leave_calendar_with_events(integer,bigint) to anon, authenticated;
 
 notify pgrst, 'reload schema';
 commit;

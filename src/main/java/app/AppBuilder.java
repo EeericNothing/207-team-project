@@ -19,11 +19,9 @@ import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
 import data_access.FileAvailabilityDataAccessObject;
-import data_access.FileNotificationFailureLog;
 import data_access.InMemoryCalendarDataAccessObject;
 import data_access.InMemoryUserDataAccessObject;
 import data_access.PlainTextPasswordHasher;
-import data_access.ResendEmailService;
 import data_access.SupabaseAvailabilityDataAccessObject;
 import data_access.SupabaseCalendarDataAccessObject;
 import data_access.SupabaseClient;
@@ -63,8 +61,6 @@ import interface_adapter.login.LoginPresenter;
 import interface_adapter.login.LoginViewModel;
 import interface_adapter.logout.LogoutController;
 import interface_adapter.logout.LogoutPresenter;
-import interface_adapter.notify_event.NotifyEventPresenter;
-import interface_adapter.notify_event.NotifyEventViewModel;
 import interface_adapter.set_availability.SetAvailabilityController;
 import interface_adapter.set_availability.SetAvailabilityPresenter;
 import interface_adapter.set_availability.SetAvailabilityViewModel;
@@ -110,11 +106,6 @@ import use_case.login.LoginOutputBoundary;
 import use_case.logout.LogoutInputBoundary;
 import use_case.logout.LogoutInteractor;
 import use_case.logout.LogoutOutputBoundary;
-import use_case.notify_event.EmailServiceInterface;
-import use_case.notify_event.NotificationFailureLogInterface;
-import use_case.notify_event.NotifyEventInputBoundary;
-import use_case.notify_event.NotifyEventInteractor;
-import use_case.notify_event.NotifyEventUserDataAccessInterface;
 import use_case.set_availability.SetAvailabilityDataAccessInterface;
 import use_case.set_availability.SetAvailabilityInteractor;
 import use_case.signup.SignupInputBoundary;
@@ -179,11 +170,8 @@ public class AppBuilder {
      * it: who is logged in. A use case that needs the current user takes this.
      */
     private final CurrentUserDataAccessInterface currentUserDataAccess;
-    private final NotifyEventUserDataAccessInterface notifyUserDataAccess;
     private final SetAvailabilityDataAccessInterface setAvailabilityDataAccess;
     private final FilterAvailabilityDataAccessInterface filterAvailabilityDataAccess;
-    private final EmailServiceInterface emailService;
-    private final NotificationFailureLogInterface notificationFailureLog;
 
     private SignupView signupView;
     private SignupViewModel signupViewModel;
@@ -225,8 +213,6 @@ public class AppBuilder {
     private ViewCalendarController viewCalendarController;
     private EditAvailabilityView editAvailabilityView;
     private FilterAvailabilityViewModel filterAvailabilityViewModel;
-    private NotifyEventViewModel notifyEventViewModel;
-    private NotifyEventInputBoundary eventNotifier;
     private ViewMyCalendarController viewMyCalendarController;
     private ViewEventViewModel viewEventViewModel;
     private ViewEventController viewEventController;
@@ -243,14 +229,10 @@ public class AppBuilder {
      * so a teammate who does not have the key can still work on their own screens.</p>
      */
     public AppBuilder() {
-        this(AppConfig.load(), null, null);
+        this(AppConfig.load());
     }
 
-    AppBuilder(AppConfig config, EmailServiceInterface emailOverride, NotificationFailureLogInterface failureOverride) {
-        emailService = emailOverride == null
-                ? new ResendEmailService(config.getEmailApiKey(), config.getEmailFrom()) : emailOverride;
-        notificationFailureLog = failureOverride == null ? new FileNotificationFailureLog(
-                Paths.get("data", "notification-failures.jsonl")) : failureOverride;
+    AppBuilder(AppConfig config) {
         if (config.hasSupabase()) {
             final SupabaseClient userClient = new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey());
             final SupabaseUserDataAccessObject supabase = new SupabaseUserDataAccessObject(userClient, userFactory);
@@ -258,7 +240,6 @@ public class AppBuilder {
             loginDataAccess = supabase;
             logoutDataAccess = supabase;
             currentUserDataAccess = supabase;
-            notifyUserDataAccess = supabase;
 
             final SupabaseCalendarDataAccessObject supabaseCalendars = new SupabaseCalendarDataAccessObject(
                     new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey()));
@@ -288,7 +269,6 @@ public class AppBuilder {
             loginDataAccess = inMemory;
             logoutDataAccess = inMemory;
             currentUserDataAccess = inMemory;
-            notifyUserDataAccess = inMemory;
 
             final InMemoryCalendarDataAccessObject demo = DemoCalendarData.seed(LocalDate.now());
             calendarDataAccess = demo;
@@ -448,48 +428,6 @@ public class AppBuilder {
         return this;
     }
 
-    /**
-     * Wires Use Case 16 (Notify When Event Details Change) for event editing and cancellation flows.
-     *
-     * @return this builder
-     */
-    public AppBuilder addNotifyEventUseCase() {
-        if (eventNotifier != null) {
-            return this;
-        }
-        notifyEventViewModel = new NotifyEventViewModel();
-        notifyEventViewModel.addPropertyChangeListener(event -> {
-            if (calendarView != null) {
-                final interface_adapter.notify_event.NotifyEventState summary = notifyEventViewModel.getState();
-                calendarView.setNotificationSummary(summary.getSummaryMessage(),
-                        !summary.getFailedAttendees().isEmpty());
-            }
-        });
-        final NotifyEventPresenter presenter = new NotifyEventPresenter(notifyEventViewModel);
-        eventNotifier = new NotifyEventInteractor(
-                notifyUserDataAccess, emailService, notificationFailureLog, presenter);
-        return this;
-    }
-
-    /**
-     * Returns the Use Case 16 notification boundary so event-editing/cancellation interactors can invoke it.
-     *
-     * @return the event notification input boundary, creating it once if needed
-     */
-    public NotifyEventInputBoundary getEventNotifier() {
-        addNotifyEventUseCase();
-        return eventNotifier;
-    }
-
-    /**
-     * Returns the view model holding the latest Use Case 16 notification summary.
-     *
-     * @return the notification view model, or null if not yet wired
-     */
-    public NotifyEventViewModel getNotifyEventViewModel() {
-        return notifyEventViewModel;
-    }
-
     private void showCalendarScreen() {
         calendarView.refreshAvailabilityFilter();
         if (calendarViewModel != null) {
@@ -504,10 +442,6 @@ public class AppBuilder {
         }
         if (filterAvailabilityViewModel != null) {
             filterAvailabilityViewModel.clear();
-        }
-        if (notifyEventViewModel != null) {
-            notifyEventViewModel.setState(new interface_adapter.notify_event.NotifyEventState());
-            notifyEventViewModel.firePropertyChanged();
         }
     }
 
@@ -544,7 +478,7 @@ public class AppBuilder {
                 new LeaveCalendarPresenter(calendarViewModel, this::showPersonalCalendar);
         final LeaveCalendarInteractor leaveInteractor =
                 new LeaveCalendarInteractor(currentUserDataAccess, leaveCalendarDataAccess,
-                        leavePresenter, getEventNotifier());
+                        leavePresenter);
         final LeaveCalendarController leaveController = new LeaveCalendarController(leaveInteractor);
         calendarView.setLeaveCalendarAction(leaveController::execute);
         return this;
@@ -607,7 +541,7 @@ public class AppBuilder {
                         new JoinEventPresenter(eventViewModel)));
         final LeaveEventController leaveEventController = new LeaveEventController(
                 new LeaveEventInteractor(leaveEventDataAccess, currentUserDataAccess,
-                        new LeaveEventPresenter(eventViewModel), getEventNotifier()));
+                        new LeaveEventPresenter(eventViewModel)));
         eventDialog.setJoinAction(joinEventController::execute);
         eventDialog.setLeaveAction(leaveEventController::execute);
         return this;
@@ -622,7 +556,7 @@ public class AppBuilder {
     public AppBuilder addDeleteEventUseCase() {
         final DeleteEventController deleteEventController = new DeleteEventController(
                 new DeleteEventInteractor(deleteEventDataAccess, currentUserDataAccess,
-                        new DeleteEventPresenter(eventViewModel), getEventNotifier()));
+                        new DeleteEventPresenter(eventViewModel)));
         eventDialog.setDeleteAction(deleteEventController::execute);
         return this;
     }
@@ -638,7 +572,7 @@ public class AppBuilder {
     public AppBuilder addModifyEventUseCase() {
         final ModifyEventController modifyEventController = new ModifyEventController(
                 new ModifyEventInteractor(modifyEventDataAccess, currentUserDataAccess,
-                        new ModifyEventPresenter(eventViewModel), getEventNotifier()));
+                        new ModifyEventPresenter(eventViewModel)));
         eventDialog.setEditAction(modifyEventController::execute);
         return this;
     }

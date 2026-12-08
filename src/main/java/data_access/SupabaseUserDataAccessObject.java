@@ -9,7 +9,6 @@ import use_case.CurrentUserDataAccessInterface;
 import use_case.DataAccessException;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.logout.LogoutUserDataAccessInterface;
-import use_case.notify_event.NotifyEventUserDataAccessInterface;
 import use_case.signup.SignupUserDataAccessInterface;
 
 /**
@@ -24,7 +23,7 @@ import use_case.signup.SignupUserDataAccessInterface;
  */
 public class SupabaseUserDataAccessObject implements SignupUserDataAccessInterface,
         LoginUserDataAccessInterface, LogoutUserDataAccessInterface,
-        CurrentUserDataAccessInterface, NotifyEventUserDataAccessInterface {
+        CurrentUserDataAccessInterface {
 
     private static final String TABLE = "users";
     private static final String ID = "id";
@@ -95,21 +94,6 @@ public class SupabaseUserDataAccessObject implements SignupUserDataAccessInterfa
         }
         catch (RuntimeException exception) {
             throw new DataAccessException("Account information could not be read.", exception);
-        }
-    }
-
-    @Override
-    public User getUserById(int userId) {
-        try {
-            final JSONArray rows = client.selectWhereEquals(TABLE, ID, Integer.toString(userId), "id,username,email");
-            if (rows.isEmpty()) {
-                return null;
-            }
-            final JSONObject row = rows.getJSONObject(0);
-            return userFactory.createStored(storedId(row), row.getString(USERNAME), row.getString(EMAIL), "");
-        }
-        catch (RuntimeException exception) {
-            throw new DataAccessException("User could not be retrieved by ID.", exception);
         }
     }
 

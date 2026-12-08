@@ -356,22 +356,6 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
         cancel(event, event.getAuthorID());
     }
 
-    @Override
-    public List<Event> leaveAndReturnCancelled(int calendarId, int userId) {
-        final JSONArray rows = client.callFunction("leave_calendar_with_events", new JSONObject()
-                .put("p_calendar_id", calendarId).put("p_user_id", userId));
-        final List<Event> cancelled = new ArrayList<>();
-        try {
-            for (int row = 0; row < rows.length(); row++) {
-                cancelled.add(toEvent(rows.getJSONObject(row).getJSONObject("event_data")));
-            }
-        }
-        catch (JSONException exception) {
-            throw new DataAccessException("Cancelled events could not be read.", exception);
-        }
-        return cancelled;
-    }
-
     private JSONObject eventDetails(Event event) {
         return new JSONObject().put("p_name", event.getEventName())
                 .put("p_description", event.getEventDescription())

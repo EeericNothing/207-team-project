@@ -72,7 +72,11 @@ public class ViewEventPresenter implements ViewEventOutputBoundary {
      * to reload itself if the event it showed is gone.
      */
     private void showOnCalendar(String errorMessage, boolean refreshRequested) {
+        final boolean wasOpen = viewEventViewModel.getState().isOpen();
         viewEventViewModel.getState().setOpen(false);
+        if (wasOpen) {
+            viewEventViewModel.firePropertyChanged();
+        }
 
         final CalendarState calendarState = calendarViewModel.getState();
         calendarState.setErrorMessage(errorMessage);

@@ -101,22 +101,6 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
                 remainingMembers, remainingEventIds));
     }
 
-    @Override
-    public List<Event> leaveAndReturnCancelled(int calendarId, int userId) {
-        final SharedCalendar calendar = calendars.get(calendarId);
-        final List<Event> cancelled = new ArrayList<>();
-        if (calendar != null && calendar.hasMember(userId)) {
-            for (int eventId : calendar.getEventIDs()) {
-                final Event event = events.get(eventId);
-                if (event != null && event.getAuthorID() == userId) {
-                    cancelled.add(event.withId(event.getId()));
-                }
-            }
-        }
-        leaveCalendar(calendarId, userId);
-        return cancelled;
-    }
-
     /**
      * Lists the shared calendars the user can open, in calendar ID order.
      *

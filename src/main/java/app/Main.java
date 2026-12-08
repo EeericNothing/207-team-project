@@ -30,7 +30,6 @@ public final class Main {
                     .addCalendarView()
                     .addSignupUseCase()
                     .addViewCalendarUseCase()
-                    .addNotifyEventUseCase()
                     .addViewEventUseCase()
                     .addJoinLeaveEventUseCases()
                     .addDeleteEventUseCase()

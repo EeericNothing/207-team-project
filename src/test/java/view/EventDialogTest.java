@@ -100,6 +100,18 @@ class EventDialogTest {
         assertEquals(0, dialog.shown);
     }
 
+    @Test
+    void aClosedStateDisposesAnAlreadyShownDialog() {
+        viewModel.getState().setOpen(true);
+        viewModel.firePropertyChanged();
+
+        viewModel.getState().setOpen(false);
+        viewModel.firePropertyChanged();
+
+        assertEquals(1, dialog.closed);
+        assertFalse(viewModel.getState().isOpen());
+    }
+
     /**
      * A dialog whose window, while it is showing, hears the state change again, as happens when
      * the user joins or leaves from inside it.
@@ -127,6 +139,7 @@ class EventDialogTest {
     private static final class CountingDialog extends EventDialog {
 
         private int shown;
+        private int closed;
 
         private CountingDialog(ViewEventViewModel viewModel) {
             super(new JPanel(), viewModel);
@@ -135,6 +148,12 @@ class EventDialogTest {
         @Override
         void showModal() {
             shown++;
+        }
+
+        @Override
+        public void close() {
+            closed++;
+            super.close();
         }
     }
 }

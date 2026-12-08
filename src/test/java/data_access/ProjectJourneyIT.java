@@ -82,7 +82,6 @@ import use_case.modify_event.ModifyEventInputData;
 import use_case.modify_event.ModifyEventInteractor;
 import use_case.modify_event.ModifyEventOutputBoundary;
 import use_case.modify_event.ModifyEventOutputData;
-import use_case.notify_event.NotifyEventInteractor;
 import use_case.signup.SignupInputData;
 import use_case.signup.SignupInteractor;
 import use_case.signup.SignupOutputBoundary;
@@ -118,7 +117,7 @@ class ProjectJourneyIT {
     }
 
     @Test
-    void allSixteenUseCasesComposeAcrossTwoAccounts() {
+    void allFifteenUseCasesComposeAcrossTwoAccounts() {
         final String suffix = UUID.randomUUID().toString();
         final SignupInteractor signup = new SignupInteractor(users, output, new CommonUserFactory(),
                 new PlainTextPasswordHasher());
@@ -189,41 +188,33 @@ class ProjectJourneyIT {
         assertEquals(2, filterModel.getState().getFreeCounts()[18]);
         assertEquals(0, filterModel.getState().getFreeCounts()[20]);
 
-        final List<String> mail = new ArrayList<>();
-        final NotifyEventInteractor notifier = new NotifyEventInteractor(users,
-                (to, subject, body) -> mail.add(to + "|" + subject), (change, attendee, reason) -> fail(reason),
-                summary -> assertTrue(summary.getFailedAttendees().isEmpty()));
         users.setCurrentUser(alice);
-        new ModifyEventInteractor(calendars, users, output, notifier).execute(
+        new ModifyEventInteractor(calendars, users, output).execute(
                 new ModifyEventInputData(eventId, "Renamed", "Changed", START.plusHours(1), START.plusHours(2)));
         output.ok();
-        assertEquals(List.of(bob.getEmail() + "|\"Renamed\" details have been changed"), mail);
         users.setCurrentUser(bob);
-        new LeaveEventInteractor(calendars, users, output, notifier).execute(new LeaveEventInputData(eventId));
+        new LeaveEventInteractor(calendars, users, output).execute(new LeaveEventInputData(eventId));
         output.ok();
-        assertEquals(1, mail.size());
         new JoinEventInteractor(calendars, users, output).execute(new JoinEventInputData(eventId));
         output.ok();
         users.setCurrentUser(alice);
-        new DeleteEventInteractor(calendars, users, output, notifier).execute(new DeleteEventInputData(eventId));
+        new DeleteEventInteractor(calendars, users, output).execute(new DeleteEventInputData(eventId));
         output.ok();
         assertNull(calendars.get(eventId));
-        assertTrue(mail.get(1).contains("has been cancelled"));
 
         final Event second = calendars.save(new Event(0, "Owner departure", "",
                 new TimeSlot(START, START.plusHours(1)), alice.getId()), calendarId);
         calendars.addAttendee(second, bob.getId());
-        new LeaveEventInteractor(calendars, users, output, notifier).execute(new LeaveEventInputData(second.getId()));
+        new LeaveEventInteractor(calendars, users, output).execute(new LeaveEventInputData(second.getId()));
         output.ok();
         assertNull(calendars.get(second.getId()));
         final Event third = calendars.save(new Event(0, "Leaving calendar", "",
                 new TimeSlot(START, START.plusHours(1)), alice.getId()), calendarId);
         calendars.addAttendee(third, bob.getId());
-        new LeaveCalendarInteractor(users, calendars, output, notifier).execute(new LeaveCalendarInputData(calendarId));
+        new LeaveCalendarInteractor(users, calendars, output).execute(new LeaveCalendarInputData(calendarId));
         output.ok();
         assertNull(calendars.get(third.getId()));
         assertEquals(Set.of(bob.getId()), calendars.getCalendar(calendarId).getMemberIds());
-        assertTrue(mail.get(mail.size() - 1).contains("Leaving calendar"));
         users.setCurrentUser(bob);
         new LeaveCalendarInteractor(users, calendars, output).execute(new LeaveCalendarInputData(calendarId));
         output.ok();

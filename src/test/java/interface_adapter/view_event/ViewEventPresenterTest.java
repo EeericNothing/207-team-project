@@ -138,6 +138,18 @@ class ViewEventPresenterTest {
         presenter.prepareFailView(FAIL_MESSAGE);
 
         assertFalse(viewEventViewModel.getState().isOpen());
+        assertEquals(2, eventNotifications);
+    }
+
+    @Test
+    void removalDuringAnOpenDialogTellsItToCloseAndRefreshesTheCalendar() {
+        presenter.prepareSuccessView(output(MONDAY_9AM, MONDAY_9AM.plusHours(1), List.of("Bob"), true));
+
+        presenter.prepareEventNotFoundView(10, GONE_MESSAGE);
+
+        assertFalse(viewEventViewModel.getState().isOpen());
+        assertEquals(2, eventNotifications);
+        assertTrue(calendarViewModel.getState().isRefreshRequested());
     }
 
     @Test

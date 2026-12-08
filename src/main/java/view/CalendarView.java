@@ -90,7 +90,6 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private FilterAvailabilityController filterAvailabilityController;
     private FilterAvailabilityViewModel filterAvailabilityViewModel;
     private final JLabel statusLabel = new JLabel(" ");
-    private final JLabel notificationStatus = new JLabel(" ");
     private final WeekGridPanel weekGrid;
     private final JScrollPane gridScrollPane;
     private final CalendarSidebar sidebar;
@@ -522,20 +521,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         final JPanel statusBar = clearPanel(new BorderLayout());
         statusBar.setBorder(BorderFactory.createEmptyBorder(GAP, 0, 0, 0));
         statusBar.add(statusLabel, BorderLayout.CENTER);
-        notificationStatus.setFont(UiTheme.SMALL);
-        statusBar.add(notificationStatus, BorderLayout.SOUTH);
         return statusBar;
-    }
-
-    /**
-     * Shows delivery failures separately so calendar reloads cannot hide a failed failure-log write.
-     *
-     * @param summary latest notification outcome, or an empty string to clear it
-     * @param failed whether any attendee could not be notified
-     */
-    public void setNotificationSummary(String summary, boolean failed) {
-        notificationStatus.setText(summary.isEmpty() ? " " : summary);
-        notificationStatus.setForeground(failed ? UiTheme.ERROR : UiTheme.TEXT_MUTED);
     }
 
     private void scrollToMorning() {

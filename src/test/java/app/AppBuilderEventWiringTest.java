@@ -2,8 +2,6 @@ package app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
@@ -23,18 +21,15 @@ import entity.SharedCalendar;
 import entity.TimeSlot;
 import entity.User;
 import interface_adapter.view_event.ViewEventViewModel;
-import use_case.notify_event.NotifyEventInputBoundary;
 import view.EventDialog;
 import view.EventEditAction;
 
-/** Regression for the production builder silently using the no-notification constructors. */
-class AppBuilderNotificationWiringTest {
+/** Exercises the production event callbacks without any outbound email dependency. */
+class AppBuilderEventWiringTest {
     @Test
-    void productionEventActionsNotifyOnlyAfterSavingAndRetainOneNotifier() throws Exception {
+    void productionEventActionsPersistEditsAndApplyAuthorAndGuestDepartures() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            final List<String> delivered = new ArrayList<>();
-            final AppBuilder builder = new AppBuilder(new AppConfig(null, null, null, null),
-                    (to, subject, body) -> delivered.add(to + "|" + subject), (change, attendee, reason) -> { });
+            final AppBuilder builder = new AppBuilder(new AppConfig(null, null));
             final InMemoryUserDataAccessObject users = field(builder, "currentUserDataAccess",
                     InMemoryUserDataAccessObject.class);
             final InMemoryCalendarDataAccessObject calendars = field(builder, "demoCalendarStore",
@@ -49,31 +44,20 @@ class AppBuilderNotificationWiringTest {
             final Actions dialog = new Actions();
             setField(builder, "eventDialog", dialog);
             builder.addJoinLeaveEventUseCases().addDeleteEventUseCase().addModifyEventUseCase();
-            final NotifyEventInputBoundary notifier = builder.getEventNotifier();
-            builder.addNotifyEventUseCase();
-            assertSame(notifier, builder.getEventNotifier());
-
             final Event first = save(calendars, author, guest, "Before");
             dialog.edit.save(first.getId(), "After", "", first.getTime().getStart(), first.getTime().getEnd());
             assertEquals("After", calendars.get(first.getId()).getEventName());
-            assertEquals(List.of("guest@example.com|\"After\" details have been changed"), delivered);
 
-            delivered.clear();
             dialog.leave.accept(first.getId());
             assertNull(calendars.get(first.getId()));
-            assertEquals(List.of("guest@example.com|\"After\" has been cancelled"), delivered);
 
-            delivered.clear();
             final Event second = save(calendars, author, guest, "Delete");
             dialog.delete.accept(second.getId());
             assertNull(calendars.get(second.getId()));
-            assertEquals(List.of("guest@example.com|\"Delete\" has been cancelled"), delivered);
 
-            delivered.clear();
             final Event third = save(calendars, author, guest, "Stay");
             users.setCurrentUser(guest);
             dialog.leave.accept(third.getId());
-            assertTrue(delivered.isEmpty());
             assertEquals(Set.of(author.getId()), calendars.get(third.getId()).getAttendeeIDs());
         });
     }
@@ -124,7 +108,7 @@ class AppBuilderNotificationWiringTest {
 
         @Override
         public void setJoinAction(IntConsumer action) {
-            // This test exercises notification-producing actions and ordinary leaves.
+            // Join is exercised by the complete database journey.
         }
 
         @Override

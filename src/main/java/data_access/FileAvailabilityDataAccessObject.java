@@ -18,14 +18,14 @@ import entity.User;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.DataAccessException;
 import use_case.filter_availability.FilterAvailabilityDataAccessInterface;
-import use_case.notify_event.NotifyEventUserDataAccessInterface;
+import use_case.set_availability.AvailabilityAccountDataAccessInterface;
 import use_case.set_availability.SetAvailabilityDataAccessInterface;
 
 /** Offline availability persistence, keyed by stable usernames rather than temporary demo IDs. */
 public final class FileAvailabilityDataAccessObject
         implements SetAvailabilityDataAccessInterface, FilterAvailabilityDataAccessInterface {
     private final Path file;
-    private final NotifyEventUserDataAccessInterface users;
+    private final AvailabilityAccountDataAccessInterface users;
     private final CurrentUserDataAccessInterface session;
     private final InMemoryCalendarDataAccessObject calendars;
 
@@ -37,7 +37,7 @@ public final class FileAvailabilityDataAccessObject
      * @param session current account
      * @param calendars demo calendar and attendance queries
      */
-    public FileAvailabilityDataAccessObject(Path file, NotifyEventUserDataAccessInterface users,
+    public FileAvailabilityDataAccessObject(Path file, AvailabilityAccountDataAccessInterface users,
                                             CurrentUserDataAccessInterface session,
                                             InMemoryCalendarDataAccessObject calendars) {
         this.file = file.toAbsolutePath();
