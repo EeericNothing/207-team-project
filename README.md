@@ -478,6 +478,10 @@ information about our users and calendars**
 ---
 ## Design Diagrams
 The [implementation notes](docs/ishaan-use-cases.md) describe the dependency boundaries and acceptance criteria.
+
+### Sequence Diagrams
+#### Use Case 6: Join Calendar
+![Join Calendar sequence diagram](docs/join-calendar-sequence.svg)
 ---
 ## How to Run
 
