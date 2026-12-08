@@ -62,6 +62,7 @@ import interface_adapter.view_calendar.CalendarViewModel;
 import interface_adapter.view_calendar.CalendarState;
 import interface_adapter.view_calendar.ViewCalendarController;
 import interface_adapter.view_calendar.ViewCalendarPresenter;
+import interface_adapter.view_calendar.ViewMyCalendarController;
 import interface_adapter.view_event.ViewEventController;
 import interface_adapter.view_event.ViewEventPresenter;
 import interface_adapter.view_event.ViewEventViewModel;
@@ -103,6 +104,9 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_calendar.ViewCalendarInputBoundary;
 import use_case.view_calendar.ViewCalendarInteractor;
 import use_case.view_calendar.ViewCalendarOutputBoundary;
+import use_case.view_calendar.ViewMyCalendarDataAccessInterface;
+import use_case.view_calendar.ViewMyCalendarInputBoundary;
+import use_case.view_calendar.ViewMyCalendarInteractor;
 import use_case.view_event.ViewEventDataAccessInterface;
 import use_case.view_event.ViewEventInputBoundary;
 import use_case.view_event.ViewEventInteractor;
@@ -166,6 +170,7 @@ public class AppBuilder {
      * they are the sample data held in memory.
      */
     private final ViewCalendarDataAccessInterface calendarDataAccess;
+    private final ViewMyCalendarDataAccessInterface myCalendarDataAccess;
     private final CreateCalendarDataAccessInterface createCalendarDataAccess;
     private final JoinCalendarDataAccessInterface joinCalendarDataAccess;
     private final LeaveCalendarDataAccessInterface leaveCalendarDataAccess;
@@ -190,6 +195,7 @@ public class AppBuilder {
     private CalendarView calendarView;
     private CalendarViewModel calendarViewModel;
     private ViewCalendarController viewCalendarController;
+    private ViewMyCalendarController viewMyCalendarController;
     private ViewEventViewModel viewEventViewModel;
     private ViewEventController viewEventController;
     private EventDialog eventDialog;
@@ -217,6 +223,7 @@ public class AppBuilder {
             final SupabaseCalendarDataAccessObject supabaseCalendars = new SupabaseCalendarDataAccessObject(
                     new SupabaseClient(config.getSupabaseUrl(), config.getSupabaseKey()));
             calendarDataAccess = supabaseCalendars;
+            myCalendarDataAccess = supabaseCalendars;
             createCalendarDataAccess = supabaseCalendars;
             joinCalendarDataAccess = supabaseCalendars;
             leaveCalendarDataAccess = supabaseCalendars;
@@ -239,6 +246,7 @@ public class AppBuilder {
 
             final InMemoryCalendarDataAccessObject demo = DemoCalendarData.seed(LocalDate.now());
             calendarDataAccess = demo;
+            myCalendarDataAccess = demo;
             createCalendarDataAccess = demo;
             joinCalendarDataAccess = demo;
             leaveCalendarDataAccess = demo;
@@ -369,6 +377,9 @@ public class AppBuilder {
         final ViewCalendarInputBoundary viewCalendarInteractor =
                 new ViewCalendarInteractor(calendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
         viewCalendarController = new ViewCalendarController(viewCalendarInteractor);
+        final ViewMyCalendarInputBoundary viewMyCalendarInteractor =
+                new ViewMyCalendarInteractor(myCalendarDataAccess, currentUserDataAccess, viewCalendarPresenter);
+        viewMyCalendarController = new ViewMyCalendarController(viewMyCalendarInteractor);
         calendarView.setSidebarActions(this::showPersonalCalendar, viewCalendarController::execute,
                 this::showCreateCalendarDialog, this::showJoinCalendarDialog);
         calendarViewModel.addPropertyChangeListener(event -> refreshCalendarSidebar());
@@ -409,7 +420,7 @@ public class AppBuilder {
         viewEventViewModel = new ViewEventViewModel();
         eventDialog = new EventDialog(calendarView, viewEventViewModel);
         calendarView.setRefreshAction(
-                () -> viewCalendarController.execute(calendarViewModel.getState().getCalendarId()));
+                this::reloadShownCalendar);
 
         final ViewEventOutputBoundary viewEventPresenter =
                 new ViewEventPresenter(viewEventViewModel, calendarViewModel);
@@ -491,6 +502,17 @@ public class AppBuilder {
     private void showPersonalCalendar() {
         calendarViewModel.setState(new CalendarState());
         calendarViewModel.firePropertyChanged();
+        viewMyCalendarController.execute();
+    }
+
+    private void reloadShownCalendar() {
+        final int calendarId = calendarViewModel.getState().getCalendarId();
+        if (calendarId == ViewMyCalendarInteractor.MY_CALENDAR_ID) {
+            viewMyCalendarController.execute();
+        }
+        else {
+            viewCalendarController.execute(calendarId);
+        }
     }
 
     private void openPersonalCalendar() {

@@ -30,6 +30,7 @@ import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.leave_calendar.LeaveCalendarDataAccessInterface;
 import use_case.view_calendar.MemberCalendarsDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_calendar.ViewMyCalendarDataAccessInterface;
 import use_case.view_event.ViewEventDataAccessInterface;
 
 /**
@@ -55,12 +56,15 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
         JoinCalendarDataAccessInterface, LeaveCalendarDataAccessInterface, ViewCalendarDataAccessInterface,
         AddEventDataAccessInterface, MemberCalendarsDataAccessInterface,
         JoinEventDataAccessInterface, LeaveEventDataAccessInterface,
-        ModifyEventDataAccessInterface, DeleteEventDataAccessInterface, ViewEventDataAccessInterface {
+        ModifyEventDataAccessInterface, DeleteEventDataAccessInterface, ViewEventDataAccessInterface,
+        ViewMyCalendarDataAccessInterface {
 
     private static final String CALENDARS = "shared_calendars";
     private static final String MEMBERSHIPS = "calendar_memberships";
     private static final String EVENTS = "events";
     private static final String USERS = "users";
+    private static final String EVENT_ATTENDEES = "event_attendees";
+    private static final String EVENT_ID = "event_id";
 
     private static final String ID = "id";
     private static final String NAME = "name";
@@ -194,6 +198,23 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
             }
         }
         return events;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Two requests: the user's attendance rows, then the events they name. An event's author
+     * is stored as an attendee when it is created, so this covers created and joined events.</p>
+     */
+    @Override
+    public List<Event> getEventsForAttendee(int userId) {
+        final JSONArray rows = client.selectWhereEquals(EVENT_ATTENDEES, USER_ID, String.valueOf(userId),
+                EVENT_ID);
+        final List<Integer> eventIds = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            eventIds.add(rows.getJSONObject(i).getInt(EVENT_ID));
+        }
+        return getEvents(eventIds);
     }
 
     /** {@inheritDoc} */
