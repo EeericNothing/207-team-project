@@ -37,7 +37,6 @@ public final class Main {
                     .addAddEventUseCase()
                     .addSetAvailabilityUseCase()
                     .addFilterAvailabilityUseCase()
-                    .addNotifyEventUseCase()
                     .addLoginUseCase()
                     .addLogoutUseCase()
                     .build();

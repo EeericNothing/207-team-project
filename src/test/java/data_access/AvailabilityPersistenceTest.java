@@ -21,9 +21,8 @@ import entity.SharedCalendar;
 import entity.TimeSlot;
 import entity.User;
 import use_case.DataAccessException;
-import use_case.notify_event.NotifyEventInputData;
 
-/** Persistence tests for UC4, UC15, and UC16 data access objects. */
+/** Persistence tests for UC4 and UC15 data access objects. */
 class AvailabilityPersistenceTest {
 
     @TempDir
@@ -89,24 +88,6 @@ class AvailabilityPersistenceTest {
         assertThrows(DataAccessException.class, () -> dao.saveAvailability(0, free));
         client.failUpdate = true;
         assertThrows(DataAccessException.class, () -> dao.saveAvailability(1, free));
-    }
-
-    @Test
-    void notificationFailureLogPersistsJsonLinesAndUnconfiguredEmailFails() throws Exception {
-        final Path logFile = tempDir.resolve("failures.jsonl");
-        final FileNotificationFailureLog log = new FileNotificationFailureLog(logFile);
-        final NotifyEventInputData request = new NotifyEventInputData(
-                12, "Standup", 1, Set.of(1, 2), NotifyEventInputData.ChangeType.CANCELLED);
-        log.recordFailure(request, 2, "No email recorded.");
-
-        final List<String> lines = Files.readAllLines(logFile);
-        assertEquals(1, lines.size());
-        final JSONObject parsed = new JSONObject(lines.get(0));
-        assertEquals(12, parsed.getInt("eventId"));
-        assertEquals(2, parsed.getInt("attendeeId"));
-
-        assertThrows(DataAccessException.class, () -> new ResendEmailService("", "")
-                .sendEmail("test@example.com", "Subject", "Body"));
     }
 
     private static final class FakeSupabaseClient extends SupabaseClient {

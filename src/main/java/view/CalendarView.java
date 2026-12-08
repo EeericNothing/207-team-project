@@ -1,6 +1,10 @@
 package view;
 
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Point;
+import java.awt.Window;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.time.Clock;
@@ -316,12 +320,12 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                 final LocalDate endDateValue = endDate.getDate();
 
                 final LocalTime startTimeValue = LocalTime.parse(
-                    (String) Objects.requireNonNull(startTime.getSelectedItem()),
-                    java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
+                        (String) Objects.requireNonNull(startTime.getSelectedItem()),
+                        java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH));
 
                 final LocalTime endTimeValue = LocalTime.parse(
-                    (String) Objects.requireNonNull(endTime.getSelectedItem()),
-                    java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
+                        (String) Objects.requireNonNull(endTime.getSelectedItem()),
+                        java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH));
 
                 final LocalDateTime start =
                     LocalDateTime.of(startDateValue, startTimeValue);
@@ -391,7 +395,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         final JComboBox<String> dropdown = new JComboBox<>();
 
         final java.time.format.DateTimeFormatter formatter =
-            java.time.format.DateTimeFormatter.ofPattern("h:mm a");
+                java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH);
 
         for (int hour = 0; hour < 24; hour++) {
             for (int minute = 0; minute < 60; minute += 30) {
@@ -449,7 +453,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         return new DateFields(datePanel, year, month, day);
     }
 
-    private static class DateFields {
+    private static final class DateFields {
         private final JPanel panel;
         private final JComboBox<Integer> year;
         private final JComboBox<Integer> month;
@@ -676,7 +680,9 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             weekGrid.clearAvailabilityHeatmap();
             statusLabel.setText(state.getErrorMessage());
         }
-        else if (state.isActive()) {
+        else if (state.isActive()
+                && Objects.equals(state.getCalendarId(), calendarViewModel.getState().getCalendarId())
+                && Objects.equals(state.getWeekStart(), week.getStart())) {
             weekGrid.setAvailabilityHeatmap(
                 state.getFreeCounts(), state.getSelectedMemberIds().size(), state.getFreeMembersBySlot());
             if (state.getSelectedMemberIds().isEmpty()) {
@@ -690,6 +696,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         }
         else {
             weekGrid.clearAvailabilityHeatmap();
+            statusLabel.setText(" ");
         }
     }
 
@@ -791,6 +798,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         }
 
         statusLabel.setText(state.getErrorMessage() == null ? " " : state.getErrorMessage());
+        refreshAvailabilityFilter();
         refreshIfRequested(state);
     }
 
@@ -830,6 +838,11 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         week = newWeek;
         weekGrid.setWeek(week);
         weekLabel.setText(week.getLabel());
+        refreshAvailabilityFilter();
+    }
+
+    /** Recomputes an active filter after availability or event attendance changes. */
+    public void refreshAvailabilityFilter() {
         if (filterAvailabilityController != null && filterAvailabilityViewModel != null) {
             final FilterAvailabilityState filterState = filterAvailabilityViewModel.getState();
             if (filterState.isActive() && filterState.getCalendarId() != null) {

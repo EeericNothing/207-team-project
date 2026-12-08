@@ -17,4 +17,5 @@ public interface LeaveCalendarDataAccessInterface {
      * @throws DataAccessException if storage cannot confirm the result
      */
     void leaveCalendar(int calendarId, int userId);
+
 }

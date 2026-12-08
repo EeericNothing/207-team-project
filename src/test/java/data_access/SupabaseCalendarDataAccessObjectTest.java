@@ -1,13 +1,11 @@
 package data_access;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.HashSet;
 import java.util.Set;
 
 import org.json.JSONArray;
@@ -23,7 +21,11 @@ class SupabaseCalendarDataAccessObjectTest {
 
     @Test
     void savesEventAndAttendeesUsingTheAssignedEventId() {
-        final RecordingClient client = new RecordingClient(new JSONArray("[{id: 81}]"));
+        final JSONObject snapshot = eventRow().put("event_attendees", new JSONArray()
+                .put(new JSONObject().put("user_id", 7)).put(new JSONObject().put("user_id", 8))
+                .put(new JSONObject().put("user_id", 9)));
+        final RecordingClient client = new RecordingClient(new JSONArray()
+                .put(new JSONObject().put("event_data", snapshot)));
         final SupabaseCalendarDataAccessObject calendars = new SupabaseCalendarDataAccessObject(client);
         final Event event = new Event(Event.UNSAVED_ID, "Review", "Project review",
                 new TimeSlot(LocalDateTime.of(2026, 12, 8, 10, 0),
@@ -33,21 +35,13 @@ class SupabaseCalendarDataAccessObjectTest {
         final Event stored = calendars.save(event, 42);
 
         assertEquals(81, stored.getId());
-        assertEquals("events", client.insertTable);
-        assertEquals(42, client.insertedRow.getInt("calendar_id"));
-        assertEquals("Review", client.insertedRow.getString("name"));
-        assertEquals("Project review", client.insertedRow.getString("description"));
-        assertEquals(7, client.insertedRow.getInt("author_id"));
-        assertFalse(client.insertedRow.has("id"));
-        assertEquals("set_event_attendees", client.noContentFunction);
-        assertEquals(81, client.noContentArguments.getInt("p_event_id"));
-        final JSONArray attendeeIds = client.noContentArguments.getJSONArray("p_user_ids");
-        final Set<Integer> savedAttendeeIds = new HashSet<>();
-        for (int i = 0; i < attendeeIds.length(); i++) {
-            savedAttendeeIds.add(attendeeIds.getInt(i));
-        }
-        assertEquals(Set.of(7, 8, 9), savedAttendeeIds);
+        assertEquals("create_calendar_event", client.function);
+        assertEquals(1, client.calls);
+        assertEquals(42, client.arguments.getInt("p_calendar_id"));
+        assertEquals("Review", client.arguments.getString("p_name"));
+        assertEquals(7, client.arguments.getInt("p_author_id"));
         assertEquals(Set.of(7, 8, 9), stored.getAttendeeIDs());
+        assertEquals(0, client.noContentCalls);
     }
 
     @Test

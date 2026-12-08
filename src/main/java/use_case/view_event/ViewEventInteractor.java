@@ -61,6 +61,16 @@ public class ViewEventInteractor implements ViewEventInputBoundary {
         }
 
         try {
+            if (inputData.getCalendarId() == use_case.view_calendar.ViewMyCalendarInteractor.MY_CALENDAR_ID) {
+                final Event event = eventDataAccess.getEvent(inputData.getEventId());
+                if (event == null || !event.isAttending(currentUser)) {
+                    presenter.prepareEventNotFoundView(inputData.getCalendarId(), EVENT_NOT_FOUND_MESSAGE);
+                }
+                else {
+                    presenter.prepareSuccessView(buildOutput(event, currentUser));
+                }
+                return;
+            }
             final SharedCalendar calendar = eventDataAccess.getCalendar(inputData.getCalendarId());
             if (calendar == null) {
                 presenter.prepareFailView(CALENDAR_NOT_FOUND_MESSAGE);
