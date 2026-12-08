@@ -13,15 +13,21 @@ import java.util.Objects;
 import java.time.LocalTime;
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JDialog;
 import javax.swing.JTextField;
 import javax.swing.JTextArea;
@@ -31,6 +37,9 @@ import javax.swing.JViewport;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
+import interface_adapter.filter_availability.FilterAvailabilityController;
+import interface_adapter.filter_availability.FilterAvailabilityState;
+import interface_adapter.filter_availability.FilterAvailabilityViewModel;
 import interface_adapter.view_calendar.CalendarState;
 import interface_adapter.view_calendar.CalendarViewModel;
 import view.components.SecondaryButton;
@@ -69,8 +78,13 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final DefaultListModel<String> memberListModel = new DefaultListModel<>();
     private final JButton logOutButton = new SecondaryButton(CalendarViewModel.LOGOUT_LABEL);
     private final JButton leaveCalendarButton = new SecondaryButton(CalendarViewModel.LEAVE_CALENDAR_LABEL);
+    private final JButton editAvailabilityButton = new SecondaryButton("Edit availability");
+    private final JButton filterButton = new SecondaryButton(FilterAvailabilityViewModel.FILTER_BUTTON_LABEL);
+    private final JPopupMenu filterMenu = new JPopupMenu();
     private final JButton addEventButton = new SecondaryButton("Add Event");
     private AddEventController addEventController;
+    private FilterAvailabilityController filterAvailabilityController;
+    private FilterAvailabilityViewModel filterAvailabilityViewModel;
     private final JLabel statusLabel = new JLabel(" ");
     private final WeekGridPanel weekGrid;
     private final JScrollPane gridScrollPane;
@@ -81,6 +95,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private IntConsumer openSharedCalendar = id -> { };
     private Runnable showCreateDialog = () -> { };
     private Runnable showJoinDialog = () -> { };
+    private Consumer<LocalDate> openEditAvailability;
     private IntConsumer leaveCalendar;
     private Runnable refreshAction = () -> { };
 
@@ -172,7 +187,17 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         final JPanel headerActions = clearPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
         leaveCalendarButton.setVisible(false);
         leaveCalendarButton.addActionListener(event -> confirmLeaveCalendar());
+        editAvailabilityButton.setVisible(false);
+        editAvailabilityButton.addActionListener(event -> {
+            if (openEditAvailability != null) {
+                openEditAvailability.accept(week.getStart());
+            }
+        });
+        filterButton.setVisible(false);
+        filterButton.addActionListener(event -> openFilterDropdown());
         headerActions.add(calendarIdLabel);
+        headerActions.add(editAvailabilityButton);
+        headerActions.add(filterButton);
         headerActions.add(leaveCalendarButton);
         headerActions.add(logOutButton);
         header.add(headerActions, BorderLayout.EAST);
@@ -543,6 +568,124 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     }
 
     /**
+     * Connects the Edit availability button (Use Case 4) to open the availability editor.
+     *
+     * @param action receives the first day of the currently displayed week
+     */
+    public void setEditAvailabilityAction(Consumer<LocalDate> action) {
+        this.openEditAvailability = action;
+        editAvailabilityButton.setVisible(action != null);
+    }
+
+    /**
+     * Connects the top-bar Filter dropdown (Use Case 15) to compute and draw the availability heatmap.
+     *
+     * @param controller controller executing Use Case 15
+     * @param viewModel  view model supplying filtered heatmap counts and member options
+     */
+    public void setAvailabilityFilter(FilterAvailabilityController controller,
+                                      FilterAvailabilityViewModel viewModel) {
+        this.filterAvailabilityController = controller;
+        this.filterAvailabilityViewModel = viewModel;
+        if (viewModel != null) {
+            viewModel.addPropertyChangeListener(evt -> applyAvailabilityHeatmap());
+        }
+        updateFilterButtonVisibility(calendarViewModel.getState());
+    }
+
+    private void updateFilterButtonVisibility(CalendarState state) {
+        filterButton.setVisible(filterAvailabilityController != null && !state.getCalendarName().isEmpty());
+    }
+
+    private void openFilterDropdown() {
+        if (filterAvailabilityController == null || filterAvailabilityViewModel == null) {
+            return;
+        }
+        final CalendarState calState = calendarViewModel.getState();
+        if (calState.getCalendarName().isEmpty()) {
+            return;
+        }
+        final FilterAvailabilityState filterState = filterAvailabilityViewModel.getState();
+        if (!filterState.isActive()
+                || !Objects.equals(filterState.getCalendarId(), calState.getCalendarId())
+                || !Objects.equals(filterState.getWeekStart(), week.getStart())) {
+            filterAvailabilityController.execute(calState.getCalendarId(), week.getStart(), null, false);
+        }
+        rebuildFilterMenu();
+        filterMenu.show(filterButton, 0, filterButton.getHeight());
+    }
+
+    private void rebuildFilterMenu() {
+        filterMenu.removeAll();
+        if (filterAvailabilityViewModel == null) {
+            return;
+        }
+        final FilterAvailabilityState state = filterAvailabilityViewModel.getState();
+        if (!state.isActive() || state.getMembers().isEmpty()) {
+            final JMenuItem empty = new JMenuItem("No calendar members available");
+            empty.setEnabled(false);
+            filterMenu.add(empty);
+            return;
+        }
+
+        final Map<Integer, JCheckBoxMenuItem> memberItems = new LinkedHashMap<>();
+        final JCheckBoxMenuItem allFreeItem = new JCheckBoxMenuItem(
+                FilterAvailabilityViewModel.ALL_FREE_OPTION_LABEL, state.isOnlyAllSelectedFree());
+
+        final Runnable applySelection = () -> {
+            final Set<Integer> chosen = new HashSet<>();
+            memberItems.forEach((id, item) -> {
+                if (item.isSelected()) {
+                    chosen.add(id);
+                }
+            });
+            filterAvailabilityController.execute(
+                    state.getCalendarId(), week.getStart(), chosen, allFreeItem.isSelected());
+        };
+
+        for (Map.Entry<Integer, String> entry : state.getMembers().entrySet()) {
+            final JCheckBoxMenuItem item = new JCheckBoxMenuItem(
+                    entry.getValue(), state.getSelectedMemberIds().contains(entry.getKey()));
+            memberItems.put(entry.getKey(), item);
+            item.addActionListener(event -> applySelection.run());
+            filterMenu.add(item);
+        }
+        filterMenu.addSeparator();
+        allFreeItem.addActionListener(event -> applySelection.run());
+        filterMenu.add(allFreeItem);
+
+        final JMenuItem clearItem = new JMenuItem(FilterAvailabilityViewModel.CLEAR_FILTER_LABEL);
+        clearItem.addActionListener(event -> filterAvailabilityViewModel.clear());
+        filterMenu.add(clearItem);
+    }
+
+    private void applyAvailabilityHeatmap() {
+        if (filterAvailabilityViewModel == null) {
+            return;
+        }
+        final FilterAvailabilityState state = filterAvailabilityViewModel.getState();
+        if (state.getErrorMessage() != null) {
+            weekGrid.clearAvailabilityHeatmap();
+            statusLabel.setText(state.getErrorMessage());
+        }
+        else if (state.isActive()) {
+            weekGrid.setAvailabilityHeatmap(
+                    state.getFreeCounts(), state.getSelectedMemberIds().size(), state.getFreeMembersBySlot());
+            if (state.getSelectedMemberIds().isEmpty()) {
+                statusLabel.setText("Availability filter active: no people selected.");
+            }
+            else {
+                final String suffix = state.isOnlyAllSelectedFree() ? " (all free only)" : "";
+                statusLabel.setText("Showing availability heatmap for "
+                        + state.getSelectedMemberIds().size() + " selected member(s)" + suffix + ".");
+            }
+        }
+        else {
+            weekGrid.clearAvailabilityHeatmap();
+        }
+    }
+
+    /**
      * Sets the action to call after the user confirms leaving a shared calendar.
      *
      * @param action receives the ID of the calendar the user chose to leave
@@ -619,6 +762,9 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             week = WeekWindow.containing(today());
             weekGrid.setToday(today());
             weekGrid.setWeek(week);
+            if (filterAvailabilityViewModel != null) {
+                filterAvailabilityViewModel.clear();
+            }
         }
         weekGrid.setItems(state.getEvents());
         weekLabel.setText(week.getLabel());
@@ -627,6 +773,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                 : state.getCalendarName());
         addEventButton.setVisible(!state.getCalendarName().isEmpty());
         leaveCalendarButton.setVisible(!state.getCalendarName().isEmpty());
+        updateFilterButtonVisibility(state);
         calendarIdLabel.setText(state.getCalendarName().isEmpty() ? " "
                 : CalendarViewModel.CALENDAR_ID_LABEL + state.getCalendarId());
 
@@ -675,6 +822,20 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         week = newWeek;
         weekGrid.setWeek(week);
         weekLabel.setText(week.getLabel());
+        if (filterAvailabilityController != null && filterAvailabilityViewModel != null) {
+            final FilterAvailabilityState filterState = filterAvailabilityViewModel.getState();
+            if (filterState.isActive() && filterState.getCalendarId() != null) {
+                filterAvailabilityController.execute(
+                        filterState.getCalendarId(),
+                        week.getStart(),
+                        filterState.getSelectedMemberIds(),
+                        filterState.isOnlyAllSelectedFree());
+            }
+        }
+    }
+
+    boolean isHeatmapVisible() {
+        return weekGrid.hasAvailabilityHeatmap();
     }
 
     boolean isAddEventVisible() {

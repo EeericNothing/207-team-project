@@ -12,6 +12,7 @@ import java.util.Set;
 
 import entity.Event;
 import entity.SharedCalendar;
+import entity.TimeSlot;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.leave_calendar.LeaveCalendarDataAccessInterface;
@@ -247,5 +248,21 @@ public class InMemoryCalendarDataAccessObject implements ViewCalendarDataAccessI
             }
         }
         return found;
+    }
+
+    /**
+     * Returns the scheduled time slots of all stored events attended by the given user.
+     *
+     * @param userId the user's identifier
+     * @return attended event time slots
+     */
+    public List<TimeSlot> getAttendingEventTimes(int userId) {
+        final List<TimeSlot> times = new ArrayList<>();
+        for (Event event : events.values()) {
+            if (event.getAttendeeIDs().contains(userId) && event.getTime() != null) {
+                times.add(event.getTime());
+            }
+        }
+        return times;
     }
 }

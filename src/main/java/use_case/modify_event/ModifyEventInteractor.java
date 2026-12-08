@@ -1,12 +1,15 @@
 package use_case.modify_event;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 
 import entity.Event;
 import entity.TimeSlot;
 import entity.User;
 import use_case.CurrentUserDataAccessInterface;
 import use_case.DataAccessException;
+import use_case.notify_event.NotifyEventInputBoundary;
+import use_case.notify_event.NotifyEventInputData;
 
 /**
  * The modify-event use case (Use Case 10): the rules for changing an event.
@@ -26,6 +29,7 @@ public class ModifyEventInteractor implements ModifyEventInputBoundary {
     private final ModifyEventDataAccessInterface eventDataAccess;
     private final CurrentUserDataAccessInterface currentUserDataAccess;
     private final ModifyEventOutputBoundary presenter;
+    private final NotifyEventInputBoundary eventNotifier;
 
     /**
      * Creates the use case.
@@ -37,9 +41,25 @@ public class ModifyEventInteractor implements ModifyEventInputBoundary {
     public ModifyEventInteractor(ModifyEventDataAccessInterface eventDataAccess,
                                  CurrentUserDataAccessInterface currentUserDataAccess,
                                  ModifyEventOutputBoundary presenter) {
+        this(eventDataAccess, currentUserDataAccess, presenter, input -> { });
+    }
+
+    /**
+     * Creates the use case with a Use Case 16 notification boundary.
+     *
+     * @param eventDataAccess       where events are stored
+     * @param currentUserDataAccess who is logged in
+     * @param presenter             where the outcome is reported
+     * @param eventNotifier         notifies attendees after the edit is saved
+     */
+    public ModifyEventInteractor(ModifyEventDataAccessInterface eventDataAccess,
+                                 CurrentUserDataAccessInterface currentUserDataAccess,
+                                 ModifyEventOutputBoundary presenter,
+                                 NotifyEventInputBoundary eventNotifier) {
         this.eventDataAccess = eventDataAccess;
         this.currentUserDataAccess = currentUserDataAccess;
         this.presenter = presenter;
+        this.eventNotifier = eventNotifier == null ? input -> { } : eventNotifier;
     }
 
     @Override
@@ -95,7 +115,19 @@ public class ModifyEventInteractor implements ModifyEventInputBoundary {
                 event.modifyEvent(oldName, oldDescription, oldTime);
                 throw exception;
             }
+            notifyEventChanged(event, user);
             presenter.prepareSuccessView(new ModifyEventOutputData(event.getId(), event.getEventName()));
+        }
+    }
+
+    private void notifyEventChanged(Event event, User actor) {
+        try {
+            eventNotifier.execute(new NotifyEventInputData(
+                    event.getId(), event.getEventName(), actor.getId(),
+                    new HashSet<>(event.getAttendeeIDs()), NotifyEventInputData.ChangeType.DETAILS_CHANGED));
+        }
+        catch (RuntimeException ignored) {
+            // A notification failure never undoes a saved event change.
         }
     }
 
