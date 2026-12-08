@@ -36,6 +36,8 @@ import interface_adapter.create_calendar.CreateCalendarViewModel;
 import interface_adapter.join_calendar.JoinCalendarController;
 import interface_adapter.join_calendar.JoinCalendarPresenter;
 import interface_adapter.join_calendar.JoinCalendarViewModel;
+import interface_adapter.leave_calendar.LeaveCalendarController;
+import interface_adapter.leave_calendar.LeaveCalendarPresenter;
 import interface_adapter.event.AddEventController;
 import interface_adapter.event.AddEventPresenter;
 import interface_adapter.event.DeleteEventController;
@@ -78,6 +80,8 @@ import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.join_event.JoinEventInteractor;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarInteractor;
+import use_case.leave_calendar.LeaveCalendarDataAccessInterface;
+import use_case.leave_calendar.LeaveCalendarInteractor;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.leave_event.LeaveEventInteractor;
@@ -164,6 +168,7 @@ public class AppBuilder {
     private final ViewCalendarDataAccessInterface calendarDataAccess;
     private final CreateCalendarDataAccessInterface createCalendarDataAccess;
     private final JoinCalendarDataAccessInterface joinCalendarDataAccess;
+    private final LeaveCalendarDataAccessInterface leaveCalendarDataAccess;
     private final AddEventDataAccessInterface addEventDataAccess;
     private final MemberCalendarsDataAccessInterface memberCalendarsDataAccess;
 
@@ -214,6 +219,7 @@ public class AppBuilder {
             calendarDataAccess = supabaseCalendars;
             createCalendarDataAccess = supabaseCalendars;
             joinCalendarDataAccess = supabaseCalendars;
+            leaveCalendarDataAccess = supabaseCalendars;
             // The same Supabase adapter stores and loads calendar events.
             addEventDataAccess = supabaseCalendars;
             memberCalendarsDataAccess = supabaseCalendars;
@@ -235,6 +241,7 @@ public class AppBuilder {
             calendarDataAccess = demo;
             createCalendarDataAccess = demo;
             joinCalendarDataAccess = demo;
+            leaveCalendarDataAccess = demo;
             addEventDataAccess = demo;
             memberCalendarsDataAccess = userId -> List.of();
             viewEventDataAccess = demo;
@@ -365,6 +372,11 @@ public class AppBuilder {
         calendarView.setSidebarActions(this::showPersonalCalendar, viewCalendarController::execute,
                 this::showCreateCalendarDialog, this::showJoinCalendarDialog);
         calendarViewModel.addPropertyChangeListener(event -> refreshCalendarSidebar());
+        final LeaveCalendarPresenter leavePresenter = new LeaveCalendarPresenter(calendarViewModel);
+        final LeaveCalendarInteractor leaveInteractor =
+                new LeaveCalendarInteractor(currentUserDataAccess, leaveCalendarDataAccess, leavePresenter);
+        final LeaveCalendarController leaveController = new LeaveCalendarController(leaveInteractor);
+        calendarView.setLeaveCalendarAction(leaveController::execute);
         return this;
     }
 

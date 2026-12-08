@@ -27,6 +27,7 @@ import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.modify_event.ModifyEventDataAccessInterface;
 import use_case.create_calendar.CreateCalendarDataAccessInterface;
 import use_case.join_calendar.JoinCalendarDataAccessInterface;
+import use_case.leave_calendar.LeaveCalendarDataAccessInterface;
 import use_case.view_calendar.MemberCalendarsDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_event.ViewEventDataAccessInterface;
@@ -51,7 +52,7 @@ import use_case.view_event.ViewEventDataAccessInterface;
  * set_event_attendees database function.</p>
  */
 public final class SupabaseCalendarDataAccessObject implements CreateCalendarDataAccessInterface,
-        JoinCalendarDataAccessInterface, ViewCalendarDataAccessInterface,
+        JoinCalendarDataAccessInterface, LeaveCalendarDataAccessInterface, ViewCalendarDataAccessInterface,
         AddEventDataAccessInterface, MemberCalendarsDataAccessInterface,
         JoinEventDataAccessInterface, LeaveEventDataAccessInterface,
         ModifyEventDataAccessInterface, DeleteEventDataAccessInterface, ViewEventDataAccessInterface {
@@ -144,6 +145,23 @@ public final class SupabaseCalendarDataAccessObject implements CreateCalendarDat
             throw new DataAccessException("Supabase did not return a valid calendar join result.");
         }
         return row.getBoolean("joined");
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void leaveCalendar(int calendarId, int userId) {
+        if (userId <= 0) {
+            throw new DataAccessException("Leaving a calendar requires a stored user ID.");
+        }
+
+        final JSONObject arguments = new JSONObject()
+                .put("p_calendar_id", calendarId)
+                .put("p_user_id", userId);
+        client.callFunctionNoContent("leave_shared_calendar", arguments);
+        final SharedCalendar calendar = getCalendar(calendarId);
+        if (calendar != null && calendar.hasMember(userId)) {
+            throw new DataAccessException("Supabase still shows the user as a calendar member.");
+        }
     }
 
     /**
