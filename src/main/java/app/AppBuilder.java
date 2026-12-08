@@ -65,8 +65,6 @@ import interface_adapter.logout.LogoutPresenter;
 import interface_adapter.modify_event.ModifyEventController;
 import interface_adapter.modify_event.ModifyEventPresenter;
 import interface_adapter.modify_event.ModifyEventViewModel;
-import interface_adapter.notify_event.NotifyEventPresenter;
-import interface_adapter.notify_event.NotifyEventViewModel;
 import interface_adapter.set_availability.SetAvailabilityController;
 import interface_adapter.set_availability.SetAvailabilityPresenter;
 import interface_adapter.set_availability.SetAvailabilityViewModel;
