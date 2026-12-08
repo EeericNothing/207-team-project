@@ -41,6 +41,9 @@ import javax.swing.JViewport;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
+import interface_adapter.add_event.AddEventController;
+import interface_adapter.add_event.AddEventState;
+import interface_adapter.add_event.AddEventViewModel;
 import interface_adapter.filter_availability.FilterAvailabilityController;
 import interface_adapter.filter_availability.FilterAvailabilityState;
 import interface_adapter.filter_availability.FilterAvailabilityViewModel;
@@ -52,7 +55,6 @@ import view.week_grid.EventSelectionListener;
 import view.week_grid.LaidOutBlock;
 import view.week_grid.WeekGridPanel;
 import view.week_grid.WeekWindow;
-import interface_adapter.event.AddEventController;
 
 /**
  * The screen that shows one shared calendar: its name, its id, a week of its events as a
@@ -87,6 +89,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final JPopupMenu filterMenu = new JPopupMenu();
     private final JButton addEventButton = new SecondaryButton("Add Event");
     private AddEventController addEventController;
+    private AddEventViewModel addEventViewModel;
     private FilterAvailabilityController filterAvailabilityController;
     private FilterAvailabilityViewModel filterAvailabilityViewModel;
     private final JLabel statusLabel = new JLabel(" ");
@@ -136,10 +139,10 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         gridScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         weekLabel.setText(week.getLabel());
         sidebar = new CalendarSidebar(
-                () -> openPersonalCalendar.run(),
-                id -> openSharedCalendar.accept(id),
-                () -> showCreateDialog.run(),
-                () -> showJoinDialog.run());
+            () -> openPersonalCalendar.run(),
+            id -> openSharedCalendar.accept(id),
+            () -> showCreateDialog.run(),
+            () -> showJoinDialog.run());
 
         calendarNameLabel.setFont(UiTheme.HEADING);
         calendarNameLabel.setForeground(UiTheme.TEXT);
@@ -258,8 +261,8 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private void showAddEventWindow() {
         final Window owner = SwingUtilities.getWindowAncestor(this);
         final JDialog dialog = new JDialog(
-                owner, "Add Event",
-                java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+            owner, "Add Event",
+            java.awt.Dialog.ModalityType.APPLICATION_MODAL);
 
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
@@ -268,7 +271,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         form.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
         final java.awt.GridBagConstraints constraints =
-                new java.awt.GridBagConstraints();
+            new java.awt.GridBagConstraints();
 
         constraints.insets = new java.awt.Insets(7, 7, 7, 7);
         constraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
@@ -300,7 +303,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         addFormRow(form, constraints, 5, "End time:", endTime);
 
         final JPanel actionButtons =
-                new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
+            new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
         actionButtons.setOpaque(false);
 
         final JButton saveButton = new SecondaryButton("Save");
@@ -325,48 +328,46 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                         java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH));
 
                 final LocalDateTime start =
-                        LocalDateTime.of(startDateValue, startTimeValue);
+                    LocalDateTime.of(startDateValue, startTimeValue);
 
                 final LocalDateTime end =
-                        LocalDateTime.of(endDateValue, endTimeValue);
+                    LocalDateTime.of(endDateValue, endTimeValue);
 
                 if (!end.isAfter(start)) {
                     JOptionPane.showMessageDialog(
-                            dialog,
-                            "The end date and time must be after the start date and time.",
-                            "Invalid event time",
-                            JOptionPane.ERROR_MESSAGE);
+                        dialog,
+                        "The end date and time must be after the start date and time.",
+                        "Invalid event time",
+                        JOptionPane.ERROR_MESSAGE);
                     return;
                 }
 
-                final CalendarState state = calendarViewModel.getState();
-                state.setEventCreationSucceeded(false);
-
                 addEventController.execute(
-                        state.getCalendarId(),
-                        nameField.getText(),
-                        descriptionArea.getText(),
-                        start,
-                        end
+                    calendarViewModel.getState().getCalendarId(),
+                    nameField.getText(),
+                    descriptionArea.getText(),
+                    start,
+                    end
                 );
 
-                if (state.isEventCreationSucceeded()) {
+                final AddEventState state = addEventViewModel.getState();
+                if (state.isEventCreated()) {
                     dialog.dispose();
                 }
                 else if (state.getErrorMessage() != null) {
                     JOptionPane.showMessageDialog(
-                            dialog,
-                            state.getErrorMessage(),
-                            "Could not add event",
-                            JOptionPane.ERROR_MESSAGE);
+                        dialog,
+                        state.getErrorMessage(),
+                        "Could not add event",
+                        JOptionPane.ERROR_MESSAGE);
                 }
             }
             catch (DateTimeException | NullPointerException exception) {
                 JOptionPane.showMessageDialog(
-                        dialog,
-                        "Please select a valid date and time.",
-                        "Invalid date or time",
-                        JOptionPane.ERROR_MESSAGE);
+                    dialog,
+                    "Please select a valid date and time.",
+                    "Invalid date or time",
+                    JOptionPane.ERROR_MESSAGE);
             }
         });
 
@@ -437,7 +438,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         day.setFont(UiTheme.LABEL);
 
         final JPanel datePanel = new JPanel(
-                new FlowLayout(FlowLayout.LEFT, 5, 0));
+            new FlowLayout(FlowLayout.LEFT, 5, 0));
         datePanel.setOpaque(false);
 
         datePanel.add(new JLabel("Year"));
@@ -459,10 +460,10 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         private final JComboBox<Integer> day;
 
         private DateFields(
-                JPanel panel,
-                JComboBox<Integer> year,
-                JComboBox<Integer> month,
-                JComboBox<Integer> day) {
+            JPanel panel,
+            JComboBox<Integer> year,
+            JComboBox<Integer> month,
+            JComboBox<Integer> day) {
 
             this.panel = panel;
             this.year = year;
@@ -476,24 +477,24 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             Integer selectedDay = (Integer) day.getSelectedItem();
 
             if (selectedYear == null
-                    || selectedMonth == null
-                    || selectedDay == null) {
+                || selectedMonth == null
+                || selectedDay == null) {
                 throw new IllegalStateException("Please select a complete date.");
             }
 
             return LocalDate.of(
-                    selectedYear,
-                    selectedMonth,
-                    selectedDay);
+                selectedYear,
+                selectedMonth,
+                selectedDay);
         }
     }
 
     private void addFormRow(
-            JPanel form,
-            java.awt.GridBagConstraints constraints,
-            int row,
-            String label,
-            java.awt.Component component) {
+        JPanel form,
+        java.awt.GridBagConstraints constraints,
+        int row,
+        String label,
+        java.awt.Component component) {
 
         constraints.gridy = row;
         constraints.gridwidth = 1;
@@ -526,7 +527,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
     private void scrollToMorning() {
         SwingUtilities.invokeLater(() -> gridScrollPane.getViewport().setViewPosition(
-                new Point(0, FIRST_HOUR_SHOWN * WeekGridPanel.getHourHeight())));
+            new Point(0, FIRST_HOUR_SHOWN * WeekGridPanel.getHourHeight())));
     }
 
     private LocalDate today() {
@@ -567,8 +568,15 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         refreshAction = action;
     }
 
-    public void setAddEventController(AddEventController controller) {
+    /**
+     * Sets what the Save button in the new-event form calls, and where it reads the outcome from.
+     *
+     * @param controller sends the form's values to the add-event use case
+     * @param viewModel  holds whether the event was created, or why not
+     */
+    public void setAddEventController(AddEventController controller, AddEventViewModel viewModel) {
         this.addEventController = controller;
+        this.addEventViewModel = viewModel;
     }
 
     /**
@@ -611,8 +619,8 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         }
         final FilterAvailabilityState filterState = filterAvailabilityViewModel.getState();
         if (!filterState.isActive()
-                || !Objects.equals(filterState.getCalendarId(), calState.getCalendarId())
-                || !Objects.equals(filterState.getWeekStart(), week.getStart())) {
+            || !Objects.equals(filterState.getCalendarId(), calState.getCalendarId())
+            || !Objects.equals(filterState.getWeekStart(), week.getStart())) {
             filterAvailabilityController.execute(calState.getCalendarId(), week.getStart(), null, false);
         }
         rebuildFilterMenu();
@@ -634,7 +642,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
         final Map<Integer, JCheckBoxMenuItem> memberItems = new LinkedHashMap<>();
         final JCheckBoxMenuItem allFreeItem = new JCheckBoxMenuItem(
-                FilterAvailabilityViewModel.ALL_FREE_OPTION_LABEL, state.isOnlyAllSelectedFree());
+            FilterAvailabilityViewModel.ALL_FREE_OPTION_LABEL, state.isOnlyAllSelectedFree());
 
         final Runnable applySelection = () -> {
             final Set<Integer> chosen = new HashSet<>();
@@ -644,12 +652,12 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                 }
             });
             filterAvailabilityController.execute(
-                    state.getCalendarId(), week.getStart(), chosen, allFreeItem.isSelected());
+                state.getCalendarId(), week.getStart(), chosen, allFreeItem.isSelected());
         };
 
         for (Map.Entry<Integer, String> entry : state.getMembers().entrySet()) {
             final JCheckBoxMenuItem item = new JCheckBoxMenuItem(
-                    entry.getValue(), state.getSelectedMemberIds().contains(entry.getKey()));
+                entry.getValue(), state.getSelectedMemberIds().contains(entry.getKey()));
             memberItems.put(entry.getKey(), item);
             item.addActionListener(event -> applySelection.run());
             filterMenu.add(item);
@@ -676,14 +684,14 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                 && Objects.equals(state.getCalendarId(), calendarViewModel.getState().getCalendarId())
                 && Objects.equals(state.getWeekStart(), week.getStart())) {
             weekGrid.setAvailabilityHeatmap(
-                    state.getFreeCounts(), state.getSelectedMemberIds().size(), state.getFreeMembersBySlot());
+                state.getFreeCounts(), state.getSelectedMemberIds().size(), state.getFreeMembersBySlot());
             if (state.getSelectedMemberIds().isEmpty()) {
                 statusLabel.setText("Availability filter active: no people selected.");
             }
             else {
                 final String suffix = state.isOnlyAllSelectedFree() ? " (all free only)" : "";
                 statusLabel.setText("Showing availability heatmap for "
-                        + state.getSelectedMemberIds().size() + " selected member(s)" + suffix + ".");
+                    + state.getSelectedMemberIds().size() + " selected member(s)" + suffix + ".");
             }
         }
         else {
@@ -706,15 +714,15 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         final int calendarId = state.getCalendarId();
         final Object[] options = {"Cancel", "Leave"};
         final int choice = JOptionPane.showOptionDialog(this,
-                new Object[]{"Leave " + state.getCalendarName() + "?",
-                    "You’ll also leave its events.",
-                    "If you’re the last member, the calendar will be deleted."},
-                "Leave calendar", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
-                null, options, options[0]);
+            new Object[]{"Leave " + state.getCalendarName() + "?",
+                "You’ll also leave its events.",
+                "If you’re the last member, the calendar will be deleted."},
+            "Leave calendar", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+            null, options, options[0]);
         if (choice == 1) {
             if (leaveCalendar == null) {
                 JOptionPane.showMessageDialog(this, "Leaving a calendar is not available yet.",
-                        "Leave calendar", JOptionPane.INFORMATION_MESSAGE);
+                    "Leave calendar", JOptionPane.INFORMATION_MESSAGE);
             }
             else {
                 leaveCalendar.accept(calendarId);
@@ -777,12 +785,12 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         weekLabel.setText(week.getLabel());
 
         calendarNameLabel.setText(state.getCalendarName().isEmpty() ? CalendarViewModel.MY_CALENDAR_LABEL
-                : state.getCalendarName());
+            : state.getCalendarName());
         addEventButton.setVisible(!state.getCalendarName().isEmpty());
         leaveCalendarButton.setVisible(!state.getCalendarName().isEmpty());
         updateFilterButtonVisibility(state);
         calendarIdLabel.setText(state.getCalendarName().isEmpty() ? " "
-                : CalendarViewModel.CALENDAR_ID_LABEL + state.getCalendarId());
+            : CalendarViewModel.CALENDAR_ID_LABEL + state.getCalendarId());
 
         memberListModel.clear();
         for (String memberName : state.getMemberNames()) {
@@ -839,10 +847,10 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             final FilterAvailabilityState filterState = filterAvailabilityViewModel.getState();
             if (filterState.isActive() && filterState.getCalendarId() != null) {
                 filterAvailabilityController.execute(
-                        filterState.getCalendarId(),
-                        week.getStart(),
-                        filterState.getSelectedMemberIds(),
-                        filterState.isOnlyAllSelectedFree());
+                    filterState.getCalendarId(),
+                    week.getStart(),
+                    filterState.getSelectedMemberIds(),
+                    filterState.isOnlyAllSelectedFree());
             }
         }
     }

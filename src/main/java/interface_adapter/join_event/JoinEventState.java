@@ -1,15 +1,14 @@
-package interface_adapter.event;
+package interface_adapter.join_event;
 
 /**
- * What the event screens need to show after an event action.
+ * What the event dialog needs to show after joining an event: either the event concerned or why it failed.
  */
-public class EventState {
+public class JoinEventState {
 
     private String errorMessage;
     private String message;
     private int eventId;
     private String eventName = "";
-    private boolean eventRemoved;
 
     public String getErrorMessage() {
         return errorMessage;
@@ -41,13 +40,5 @@ public class EventState {
 
     public void setEventName(String eventName) {
         this.eventName = eventName;
-    }
-
-    public boolean isEventRemoved() {
-        return eventRemoved;
-    }
-
-    public void setEventRemoved(boolean eventRemoved) {
-        this.eventRemoved = eventRemoved;
     }
 }

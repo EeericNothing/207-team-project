@@ -1,4 +1,4 @@
-package interface_adapter.event;
+package interface_adapter.modify_event;
 
 import use_case.modify_event.ModifyEventOutputBoundary;
 import use_case.modify_event.ModifyEventOutputData;
@@ -8,24 +8,24 @@ import use_case.modify_event.ModifyEventOutputData;
  */
 public class ModifyEventPresenter implements ModifyEventOutputBoundary {
 
-    private final EventViewModel eventViewModel;
+    private final ModifyEventViewModel viewModel;
 
     /**
      * Creates the presenter.
      *
-     * @param eventViewModel the state the event screens show
+     * @param viewModel the state the event screens show
      */
-    public ModifyEventPresenter(EventViewModel eventViewModel) {
-        this.eventViewModel = eventViewModel;
+    public ModifyEventPresenter(ModifyEventViewModel viewModel) {
+        this.viewModel = viewModel;
     }
 
     @Override
     public void prepareSuccessView(ModifyEventOutputData response) {
-        eventViewModel.succeeded("Event updated.", response.getEventId(), response.getEventName(), false);
+        viewModel.succeeded("Event updated.", response.getEventId(), response.getEventName());
     }
 
     @Override
     public void prepareFailView(String errorMessage) {
-        eventViewModel.failed(errorMessage);
+        viewModel.failed(errorMessage);
     }
 }

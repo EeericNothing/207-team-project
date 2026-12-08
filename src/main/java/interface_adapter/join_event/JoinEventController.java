@@ -1,4 +1,4 @@
-package interface_adapter.event;
+package interface_adapter.join_event;
 
 import use_case.join_event.JoinEventInputBoundary;
 import use_case.join_event.JoinEventInputData;

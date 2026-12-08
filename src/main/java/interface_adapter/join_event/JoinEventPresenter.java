@@ -1,4 +1,4 @@
-package interface_adapter.event;
+package interface_adapter.join_event;
 
 import use_case.join_event.JoinEventOutputBoundary;
 import use_case.join_event.JoinEventOutputData;
@@ -8,24 +8,24 @@ import use_case.join_event.JoinEventOutputData;
  */
 public class JoinEventPresenter implements JoinEventOutputBoundary {
 
-    private final EventViewModel eventViewModel;
+    private final JoinEventViewModel viewModel;
 
     /**
      * Creates the presenter.
      *
-     * @param eventViewModel the state the event screens show
+     * @param viewModel the state the event screens show
      */
-    public JoinEventPresenter(EventViewModel eventViewModel) {
-        this.eventViewModel = eventViewModel;
+    public JoinEventPresenter(JoinEventViewModel viewModel) {
+        this.viewModel = viewModel;
     }
 
     @Override
     public void prepareSuccessView(JoinEventOutputData response) {
-        eventViewModel.succeeded("You joined the event.", response.getEventId(), response.getEventName(), false);
+        viewModel.succeeded("You joined the event.", response.getEventId(), response.getEventName());
     }
 
     @Override
     public void prepareFailView(String errorMessage) {
-        eventViewModel.failed(errorMessage);
+        viewModel.failed(errorMessage);
     }
 }

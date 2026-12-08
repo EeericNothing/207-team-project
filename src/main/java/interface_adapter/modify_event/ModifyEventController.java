@@ -1,4 +1,4 @@
-package interface_adapter.event;
+package interface_adapter.modify_event;
 
 import java.time.LocalDateTime;
 
